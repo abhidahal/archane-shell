@@ -1,0 +1,356 @@
+#!/usr/bin/env bash
+# archane — a thin layer on top of end-4/dots-hyprland + pctrade/end4-pC.
+#
+#   end-4      installs packages, Hyprland config and the `ii` shell (untouched)
+#   end4-pC    is the shell base, pinned in upstream.lock
+#   archane    = end4-pC  + quickshell/patches/*.patch  + quickshell/overlay/
+#                → ~/.config/quickshell/archane
+#              + hypr/custom/ (end-4's override hooks) + hypr/owned/ (files we replace)
+#
+# Run `archane help` for commands.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/archane"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/archane"
+WORK="$ROOT/.work/end4-pC"
+PATCHES="$ROOT/quickshell/patches"
+OVERLAY="$ROOT/quickshell/overlay"
+QS_TARGET="${ARCHANE_QS_TARGET:-$HOME/.config/quickshell/archane}"
+HYPR_TARGET="${ARCHANE_HYPR_TARGET:-$HOME/.config/hypr}"
+PC_MIRROR="$CACHE/end4-pC.git"
+END4_DIR="$CACHE/dots-hyprland"
+BRANCH=archane
+
+# shellcheck source=../upstream.lock
+source "$ROOT/upstream.lock"
+
+c_info=$'\e[1;34m' c_ok=$'\e[1;32m' c_warn=$'\e[1;33m' c_err=$'\e[1;31m' c_off=$'\e[0m'
+info() { printf '%s::%s %s\n' "$c_info" "$c_off" "$*"; }
+ok()   { printf '%s::%s %s\n' "$c_ok" "$c_off" "$*"; }
+warn() { printf '%s!!%s %s\n' "$c_warn" "$c_off" "$*" >&2; }
+die()  { printf '%sxx%s %s\n' "$c_err" "$c_off" "$*" >&2; exit 1; }
+
+git_() { git -c advice.detachedHead=false "$@"; }
+
+set_lock() { # set_lock KEY VALUE
+	sed -i "s|^$1=.*|$1=$2|" "$ROOT/upstream.lock"
+	printf -v "$1" '%s' "$2"
+}
+
+# ── fetching ────────────────────────────────────────────────────────────────
+fetch_pc() {
+	if [[ -d $PC_MIRROR ]]; then
+		info "Fetching end4-pC"
+		git_ -C "$PC_MIRROR" fetch --quiet --prune origin '+refs/heads/*:refs/heads/*'
+	else
+		info "Cloning end4-pC mirror"
+		mkdir -p "$CACHE"
+		git_ clone --quiet --mirror "$PC_URL" "$PC_MIRROR"
+	fi
+}
+
+fetch_end4() {
+	if [[ -d $END4_DIR/.git ]]; then
+		info "Fetching end-4/dots-hyprland"
+		git_ -C "$END4_DIR" fetch --quiet origin
+	else
+		info "Cloning end-4/dots-hyprland"
+		mkdir -p "$CACHE"
+		git_ clone --quiet --recurse-submodules "$END4_URL" "$END4_DIR"
+	fi
+}
+
+checkout_end4() { # checkout_end4 REF
+	[[ -z $(git -C "$END4_DIR" status --porcelain --untracked-files=no) ]] ||
+		die "$END4_DIR has local changes; archane treats it as read-only. Stash or reset them."
+	git_ -C "$END4_DIR" checkout --quiet "$1"
+	git_ -C "$END4_DIR" submodule update --quiet --init --recursive
+}
+
+pc_default_branch() { git -C "$PC_MIRROR" symbolic-ref --short HEAD; }
+
+# ── composing the shell ─────────────────────────────────────────────────────
+# apply_patches DIR — `git am` every patch in order onto DIR's current HEAD.
+apply_patches() {
+	local dir=$1
+	shopt -s nullglob
+	local list=("$PATCHES"/*.patch)
+	shopt -u nullglob
+	((${#list[@]})) || return 0
+	git_ -C "$dir" -c user.name=archane -c user.email=archane@localhost am --quiet --3way --keep-cr "${list[@]}"
+}
+
+# prepare_work — editable checkout at .work/end4-pC: branch `archane` = PC_REF + patches.
+prepare_work() {
+	[[ -d $PC_MIRROR ]] || fetch_pc
+	if [[ ! -d $WORK/.git ]]; then
+		info "Creating work tree at ${WORK#"$ROOT"/}"
+		mkdir -p "$(dirname "$WORK")"
+		git_ clone --quiet --shared "$PC_MIRROR" "$WORK"
+		git_ -C "$WORK" checkout --quiet -B "$BRANCH" "$PC_REF"
+		apply_patches "$WORK" || die "A patch no longer applies. Resolve in $WORK (git am --continue), then run: archane save"
+		git -C "$WORK" tag -f archane-base "$PC_REF" >/dev/null
+	fi
+}
+
+work_is_clean() { [[ -z $(git -C "$WORK" status --porcelain) ]] && [[ ! -d $WORK/.git/rebase-merge && ! -d $WORK/.git/rebase-apply ]]; }
+
+cmd_edit() {
+	prepare_work
+	ok "Edit end4-pC files in: $WORK"
+	cat <<-EOF
+	   1. change files, then commit (one commit per tweak; the message names the patch):
+	        git -C "$WORK" commit -am "bar: notch hover behaviour"
+	   2. archane save     # export commits → quickshell/patches/
+	   3. archane build    # compose and install, then reload quickshell
+	   New files that pC doesn't have belong in quickshell/overlay/ instead.
+	EOF
+}
+
+cmd_save() {
+	[[ -d $WORK/.git ]] || die "No work tree. Run: archane edit"
+	work_is_clean || die "Work tree has uncommitted changes or an unfinished rebase/am. Commit or finish it first."
+	local base
+	base=$(git -C "$WORK" rev-parse archane-base)
+	[[ $base == "$PC_REF" ]] || die "Work tree is based on ${base:0:10} but upstream.lock pins ${PC_REF:0:10}. Finish 'archane sync' first."
+	rm -f "$PATCHES"/*.patch
+	local n
+	n=$(git -C "$WORK" rev-list --count "$base..$BRANCH")
+	if ((n)); then
+		git -C "$WORK" format-patch --quiet --zero-commit --no-signature --no-stat -o "$PATCHES" "$base..$BRANCH"
+	fi
+	ok "Saved $n patch(es) to quickshell/patches/"
+}
+
+# compose OUT — fresh, reproducible build: pinned pC + patches + overlay.
+compose() {
+	local out=$1 src
+	[[ -d $PC_MIRROR ]] || fetch_pc
+	git -C "$PC_MIRROR" cat-file -e "$PC_REF^{commit}" 2>/dev/null || fetch_pc
+	src=$(mktemp -d "$CACHE/build.XXXXXX")
+	git_ clone --quiet --shared --no-checkout "$PC_MIRROR" "$src"
+	git_ -C "$src" checkout --quiet -B "$BRANCH" "$PC_REF"
+	if ! apply_patches "$src"; then
+		rm -rf "$src"
+		die "Patches don't apply to ${PC_REF:0:10}. Run 'archane edit' to resolve."
+	fi
+	rm -rf "$out"
+	mkdir -p "$out"
+	rsync -a --exclude=.git --exclude=/screenshots --exclude=/tests --exclude='/README*' "$src/" "$out/"
+	if [[ -d $OVERLAY ]] && [[ -n $(ls -A "$OVERLAY") ]]; then
+		rsync -a --exclude=.gitkeep "$OVERLAY/" "$out/"
+	fi
+	rm -rf "$src"
+	printf 'pc=%s\nend4=%s\narchane=%s\nbuilt=%s\n' "$PC_REF" "$END4_REF" \
+		"$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo uncommitted)" "$(date -Iseconds)" >"$out/.archane-build"
+}
+
+cmd_build() {
+	local dry=0 target=$QS_TARGET
+	while (($#)); do
+		case $1 in
+		--dry-run) dry=1 ;;
+		--to) target=$2; shift ;;
+		*) die "build: unknown option $1" ;;
+		esac
+		shift
+	done
+	local out="$CACHE/out"
+	info "Composing end4-pC@${PC_REF:0:10} + $(find "$PATCHES" -name '*.patch' | wc -l) patch(es) + overlay"
+	compose "$out"
+	if ((dry)); then
+		ok "Built into $out (not installed)"
+		return
+	fi
+	if [[ -e $target && ! -e $target/.archane-build ]]; then
+		die "$target exists and wasn't built by archane; refusing to overwrite. Move it away first."
+	fi
+	mkdir -p "$target"
+	rsync -a --delete "$out/" "$target/"
+	ok "Installed shell to $target"
+	if pgrep -x qs >/dev/null || pgrep -x quickshell >/dev/null; then
+		info "Reload with: killall qs; qs -c archane & disown   (or Ctrl+Super+R)"
+	fi
+}
+
+# ── hyprland layer ──────────────────────────────────────────────────────────
+cmd_hypr() {
+	[[ -d $HYPR_TARGET/hyprland ]] || die "$HYPR_TARGET/hyprland missing. Install end-4 first (archane install)."
+	mkdir -p "$STATE"
+	local bak
+	bak="$STATE/backup/hypr-$(date +%Y%m%d-%H%M%S)"
+	# Back up everything we're about to overwrite, once per run.
+	mkdir -p "$bak"
+	(cd "$ROOT/hypr/custom" && find . -type f) | while read -r f; do
+		[[ -f $HYPR_TARGET/custom/$f ]] && install -D -m644 "$HYPR_TARGET/custom/$f" "$bak/custom/$f"
+	done
+	(cd "$ROOT/hypr/owned" && find . -type f) | while read -r f; do
+		[[ -f $HYPR_TARGET/$f ]] && install -D -m644 "$HYPR_TARGET/$f" "$bak/$f"
+	done
+	rsync -a "$ROOT/hypr/custom/" "$HYPR_TARGET/custom/"
+	rsync -a "$ROOT/hypr/owned/" "$HYPR_TARGET/"
+	# Remember which end-4 version each owned file replaced, for `archane sync`.
+	(cd "$ROOT/hypr/owned" && find . -type f -printf '%P\n') >"$STATE/owned-files"
+	echo "$END4_REF" >"$STATE/owned-against"
+	ok "Installed Hyprland layer (backup of replaced files: $bak)"
+	if pgrep -x Hyprland >/dev/null; then
+		hyprctl reload >/dev/null && ok "hyprctl reload"
+	fi
+}
+
+# Files we own that end-4 changed between two refs.
+owned_upstream_changes() { # FROM TO
+	local f
+	(cd "$ROOT/hypr/owned" && find . -type f -printf '%P\n') | while read -r f; do
+		if ! git -C "$END4_DIR" diff --quiet "$1" "$2" -- "dots/.config/hypr/$f"; then
+			echo "$f"
+		fi
+	done
+}
+
+# ── sync ────────────────────────────────────────────────────────────────────
+sync_pc() {
+	local new=${1:-}
+	fetch_pc
+	[[ -n $new ]] || new=$(git -C "$PC_MIRROR" rev-parse "$(pc_default_branch)")
+	new=$(git -C "$PC_MIRROR" rev-parse "$new^{commit}")
+	if [[ $new == "$PC_REF" ]]; then ok "end4-pC already at ${PC_REF:0:10}"; return; fi
+	info "end4-pC: ${PC_REF:0:10} → ${new:0:10} ($(git -C "$PC_MIRROR" rev-list --count "$PC_REF..$new") commits)"
+	git -C "$PC_MIRROR" log --oneline --no-decorate "$PC_REF..$new" | head -30 | sed 's/^/     /'
+	prepare_work
+	work_is_clean || die "Work tree is dirty. Commit and 'archane save' first."
+	git_ -C "$WORK" fetch --quiet origin
+	echo "$new" >"$ROOT/.work/sync-pending"
+	if git_ -C "$WORK" -c user.name=archane -c user.email=archane@localhost rebase --quiet --onto "$new" "$PC_REF" "$BRANCH"; then
+		finish_sync_pc
+	else
+		warn "Your patches conflict with the new end4-pC. Resolve in $WORK:"
+		git -C "$WORK" diff --name-only --diff-filter=U | sed 's/^/     /'
+		cat >&2 <<-EOF
+		   fix the files, git add them, git -C "$WORK" rebase --continue
+		   then:  archane sync --continue        (or abort: git -C "$WORK" rebase --abort)
+		EOF
+		exit 1
+	fi
+}
+
+finish_sync_pc() {
+	local new
+	new=$(cat "$ROOT/.work/sync-pending")
+	[[ ! -d $WORK/.git/rebase-merge && ! -d $WORK/.git/rebase-apply ]] || die "Rebase still in progress in $WORK."
+	git -C "$WORK" tag -f archane-base "$new" >/dev/null
+	set_lock PC_REF "$new"
+	rm -f "$ROOT/.work/sync-pending"
+	cmd_save
+	ok "end4-pC pinned at ${new:0:10}. Review with 'git -C $ROOT diff', then 'archane build'."
+}
+
+sync_end4() {
+	local new=${1:-}
+	fetch_end4
+	[[ -n $new ]] || new=$(git -C "$END4_DIR" rev-parse origin/HEAD)
+	new=$(git -C "$END4_DIR" rev-parse "$new^{commit}")
+	if [[ $new == "$END4_REF" ]]; then ok "end-4 already at ${END4_REF:0:10}"; return; fi
+	info "end-4: ${END4_REF:0:10} → ${new:0:10} ($(git -C "$END4_DIR" rev-list --count "$END4_REF..$new") commits)"
+	local changed
+	changed=$(owned_upstream_changes "$END4_REF" "$new")
+	if [[ -n $changed ]]; then
+		warn "end-4 changed files that archane owns; merge what you want into hypr/owned/:"
+		while read -r f; do
+			echo "     $f    (git -C $END4_DIR diff ${END4_REF:0:10} ${new:0:10} -- dots/.config/hypr/$f)"
+		done <<<"$changed"
+	fi
+	set_lock END4_REF "$new"
+	checkout_end4 "$new"
+	ok "end-4 pinned at ${new:0:10}. Apply with: archane install --update"
+}
+
+cmd_sync() {
+	case ${1:-all} in
+	--continue) finish_sync_pc ;;
+	pc) sync_pc "${2:-}" ;;
+	end4) sync_end4 "${2:-}" ;;
+	all) sync_end4 && sync_pc ;;
+	*) die "sync: expected pc|end4|all|--continue" ;;
+	esac
+}
+
+# ── install ─────────────────────────────────────────────────────────────────
+cmd_install() {
+	local skip_end4=0 update=0
+	while (($#)); do
+		case $1 in
+		--skip-end4) skip_end4=1 ;;
+		--update) update=1 ;;
+		*) die "install: unknown option $1" ;;
+		esac
+		shift
+	done
+	for dep in git rsync; do command -v "$dep" >/dev/null || die "missing dependency: $dep"; done
+
+	fetch_end4
+	checkout_end4 "$END4_REF"
+	if ((!skip_end4)); then
+		if ((update)); then
+			info "Updating end-4 files (./setup install-files)"
+			(cd "$END4_DIR" && ./setup install-files)
+		else
+			info "Running end-4 installer (step 1/3). Its prompts are its own."
+			(cd "$END4_DIR" && ./setup install)
+		fi
+	fi
+	info "Building shell (step 2/3)"
+	fetch_pc
+	cmd_build
+	info "Installing Hyprland layer (step 3/3)"
+	cmd_hypr
+	mkdir -p "$HOME/.local/bin"
+	ln -sf "$ROOT/bin/archane" "$HOME/.local/bin/archane"
+	ok "Done. 'archane' is linked into ~/.local/bin. Log out and back in (or restart Hyprland) to start the archane shell."
+}
+
+# ── status ──────────────────────────────────────────────────────────────────
+cmd_status() {
+	echo "end-4    ${END4_REF:0:10}  $END4_URL"
+	echo "end4-pC  ${PC_REF:0:10}  $PC_URL"
+	if [[ -d $PC_MIRROR ]]; then
+		local head
+		head=$(git -C "$PC_MIRROR" rev-parse "$(pc_default_branch)")
+		echo "         $(git -C "$PC_MIRROR" rev-list --count "$PC_REF..$head") newer commit(s) in local mirror (archane sync pc fetches more)"
+	fi
+	echo "patches  $(find "$PATCHES" -name '*.patch' | wc -l)"
+	echo "overlay  $(find "$OVERLAY" -type f ! -name .gitkeep | wc -l) file(s)"
+	echo "owned    $(cd "$ROOT/hypr/owned" && find . -type f -printf '%P ')"
+	if [[ -f $QS_TARGET/.archane-build ]]; then
+		echo "built    $(grep -E '^(pc|built)=' "$QS_TARGET/.archane-build" | tr '\n' ' ')"
+	else
+		echo "built    (not installed at $QS_TARGET)"
+	fi
+	if [[ -d $WORK/.git ]]; then
+		echo "work     $(git -C "$WORK" rev-list --count archane-base..$BRANCH) commit(s); $(work_is_clean && echo clean || echo 'DIRTY / in progress')"
+	fi
+}
+
+cmd_help() {
+	cat <<-EOF
+	archane — your layer on top of end-4/dots-hyprland and end4-pC
+
+	  install [--skip-end4|--update]  run end-4's installer, build the shell, install the hypr layer
+	  build [--dry-run] [--to DIR]    compose end4-pC + patches + overlay → ~/.config/quickshell/archane
+	  hypr                            install hypr/custom and hypr/owned into ~/.config/hypr
+	  edit                            open an editable end4-pC checkout with your patches as commits
+	  save                            export the work tree's commits back to quickshell/patches/
+	  sync [pc|end4|all] [REF]        move the pins forward, rebase your patches, report conflicts
+	  sync --continue                 finish a pc sync after resolving conflicts
+	  status                          show pins, patch/overlay counts and build state
+	EOF
+}
+
+cmd=${1:-help}
+shift || true
+case $cmd in
+install | build | hypr | edit | save | sync | status | help) "cmd_$cmd" "$@" ;;
+-h | --help) cmd_help ;;
+*) die "unknown command: $cmd (see: archane help)" ;;
+esac
