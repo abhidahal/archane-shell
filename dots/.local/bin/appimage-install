@@ -1,0 +1,569 @@
+#!/usr/bin/env bash
+#
+# appimage-install - turn a bare .AppImage file into a real desktop application:
+# moved into a managed directory, registered in the app menu / launcher search,
+# with proper icons at every size and a CLI launcher on $PATH.
+#
+#   appimage-install ~/Downloads/Cursor-1.2.3-x86_64.AppImage
+#   appimage-install --name "My App" --icon ~/logo.png ./thing.AppImage
+#   appimage-install --list
+#   appimage-install --uninstall cursor
+#
+set -euo pipefail
+
+APP_DIR="${APPIMAGE_INSTALL_DIR:-$HOME/Applications}"
+DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
+DESKTOP_DIR="$DATA_HOME/applications"
+ICON_ROOT="$DATA_HOME/icons/hicolor"
+BIN_DIR="$HOME/.local/bin"
+MANIFEST_DIR="$DATA_HOME/appimage-install"
+
+if [ -t 1 ]; then
+  C_B=$'\033[1m'; C_DIM=$'\033[2m'; C_G=$'\033[32m'; C_Y=$'\033[33m'; C_R=$'\033[31m'; C_0=$'\033[0m'
+else
+  C_B=''; C_DIM=''; C_G=''; C_Y=''; C_R=''; C_0=''
+fi
+
+info() { printf '%s==>%s %s\n' "$C_G$C_B" "$C_0" "$*"; }
+step() { printf '  %s->%s %s\n' "$C_DIM" "$C_0" "$*"; }
+warn() { printf '%swarning:%s %s\n' "$C_Y" "$C_0" "$*" >&2; }
+die()  { printf '%serror:%s %s\n' "$C_R" "$C_0" "$*" >&2; exit 1; }
+
+usage() {
+  cat <<EOF
+${C_B}appimage-install${C_0} - install an AppImage as a proper desktop application
+
+${C_B}Usage:${C_0}
+  appimage-install [options] <path/to/App.AppImage>
+  appimage-install --list
+  appimage-install --uninstall <app-id>
+
+${C_B}Options:${C_0}
+  -n, --name <name>    Override the application name (also sets the app id)
+  -i, --icon <file>    Use this image as the icon instead of the embedded one
+  -k, --keep           Copy the AppImage instead of moving it
+  -l, --list           List installed AppImages
+  -u, --uninstall <id> Remove an installed AppImage and all its files
+  -h, --help           Show this help
+
+${C_B}Locations:${C_0}
+  binaries   $APP_DIR
+  entries    $DESKTOP_DIR
+  icons      $ICON_ROOT
+  launchers  $BIN_DIR
+EOF
+}
+
+# ---------------------------------------------------------------------------
+# helpers
+# ---------------------------------------------------------------------------
+
+# Lowercase, strip anything that isn't a-z0-9, collapse to single dashes.
+slugify() {
+  printf '%s' "$1" \
+    | tr '[:upper:]' '[:lower:]' \
+    | sed -e 's/[^a-z0-9]\+/-/g' -e 's/^-\+//' -e 's/-\+$//'
+}
+
+# A file is an AppImage if it's an ELF whose bytes 8..10 are "AI\x01" or "AI\x02".
+is_appimage() {
+  local f=$1 magic type
+  magic=$(dd if="$f" bs=1 count=4 status=none 2>/dev/null | od -An -tx1 | tr -d ' \n')
+  [ "$magic" = "7f454c46" ] || return 1
+  type=$(dd if="$f" bs=1 skip=8 count=3 status=none 2>/dev/null | od -An -tx1 | tr -d ' \n')
+  [ "$type" = "414901" ] || [ "$type" = "414902" ]
+}
+
+# Turn "Foo Bar-1.2.3-x86_64.AppImage" into "Foo Bar" - drop the extension, the
+# architecture suffix, and a trailing version number.
+name_from_filename() {
+  local n=${1##*/}
+  n=${n%.[Aa]pp[Ii]mage}
+  n=$(printf '%s' "$n" | sed -E \
+    -e 's/[._-](x86[_-]64|amd64|i[36]86|aarch64|arm64|armhf)$//I' \
+    -e 's/[._-]v?[0-9]+(\.[0-9]+)*([._-][A-Za-z0-9]+)?$//' \
+    -e 's/[._-]v?[0-9]+(\.[0-9]+)*$//')
+  [ -n "$n" ] || n=${1##*/}
+  printf '%s' "$n"
+}
+
+have_fuse() {
+  [ -e /usr/lib/libfuse.so.2 ] || [ -e /usr/lib64/libfuse.so.2 ] ||
+  [ -e /lib/x86_64-linux-gnu/libfuse.so.2 ] ||
+  { command -v ldconfig >/dev/null 2>&1 && ldconfig -p 2>/dev/null | grep -q 'libfuse\.so\.2'; }
+}
+
+refresh_caches() {
+  command -v update-desktop-database >/dev/null 2>&1 &&
+    update-desktop-database "$DESKTOP_DIR" >/dev/null 2>&1 || true
+  command -v gtk-update-icon-cache >/dev/null 2>&1 &&
+    gtk-update-icon-cache -f -t "$ICON_ROOT" >/dev/null 2>&1 || true
+}
+
+# Only ever delete things inside the directories we manage.
+is_managed_path() {
+  case "$1" in
+    "$APP_DIR"/*|"$DESKTOP_DIR"/*|"$ICON_ROOT"/*|"$BIN_DIR"/*|"$MANIFEST_DIR"/*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# ---------------------------------------------------------------------------
+# extraction
+# ---------------------------------------------------------------------------
+
+# Locate the app's .desktop file. AppImages usually ship the real entry under
+# usr/share/applications and a top-level symlink beside AppRun; a partial glob
+# extract can leave that symlink dangling, so `-L ... -type f` is what makes
+# this trustworthy - it resolves links and rejects broken ones.
+find_desktop() {
+  local root=$1 f
+  while IFS= read -r f; do
+    [ -r "$f" ] && { printf '%s' "$f"; return 0; }
+  done < <(
+    find -L "$root/usr/share/applications" -maxdepth 1 -type f -name '*.desktop' 2>/dev/null
+    find -L "$root" -maxdepth 1 -type f -name '*.desktop' 2>/dev/null
+  )
+  return 1
+}
+
+# List every readable icon file in the bundle (again resolving symlinks).
+find_icons() {
+  local root=$1
+  find -L "$root/usr/share/icons" "$root/usr/share/pixmaps" -type f 2>/dev/null \
+    | grep -Ei '\.(png|svg|xpm)$' || true
+}
+
+# Pull just the metadata we need out of the AppImage into $1/squashfs-root.
+# Type-2 runtimes accept a glob, which avoids unpacking a 500 MB Electron bundle
+# to read a 400-byte desktop file. Runtimes differ in how greedily they match
+# those globs, so the cheap pass is only trusted when it yielded both a readable
+# desktop entry and an icon; otherwise fall back to a full extract, then to 7z.
+extract_metadata() {
+  local img=$1 dest=$2 pattern
+  ( cd "$dest" || exit 1
+    for pattern in '*.desktop' 'usr/share/applications/*' '.DirIcon' \
+                   'usr/share/icons/*' 'usr/share/pixmaps/*'; do
+      "$img" --appimage-extract "$pattern" >/dev/null 2>&1 || true
+    done
+  )
+  if find_desktop "$dest/squashfs-root" >/dev/null && [ -n "$(find_icons "$dest/squashfs-root")" ]; then
+    return 0
+  fi
+
+  rm -rf "$dest/squashfs-root"
+  ( cd "$dest" && "$img" --appimage-extract >/dev/null 2>&1 ) || true
+  [ -d "$dest/squashfs-root" ] && return 0
+
+  if command -v 7z >/dev/null 2>&1; then
+    7z x -y -o"$dest/squashfs-root" "$img" >/dev/null 2>&1 || true
+  fi
+  [ -d "$dest/squashfs-root" ]
+}
+
+# ---------------------------------------------------------------------------
+# icons
+# ---------------------------------------------------------------------------
+
+# Record an installed path into the manifest we're building.
+record() { printf '%s=%s\n' "$1" "$2" >>"$MANIFEST_TMP"; }
+
+# Sizes the hicolor theme declares in its index.theme. A launcher only ever
+# searches these directories, so an icon left at its own odd dimensions (say
+# 447x447) is invisible no matter how good it looks. Raster icons that don't
+# already land in one of these buckets get resampled into several that do.
+HICOLOR_SIZES=(16 22 24 32 36 48 64 72 96 128 192 256 512)
+ICON_TARGET_SIZES=(512 256 128 64 48)
+
+icon_converter() { command -v magick 2>/dev/null || command -v convert 2>/dev/null; }
+
+is_standard_size() {
+  local v
+  for v in "${HICOLOR_SIZES[@]}"; do [ "$1" = "$v" ] && return 0; done
+  return 1
+}
+
+# Drop icon-size directories left empty (e.g. a bucket an earlier, buggy
+# install created). -mindepth 1 keeps ICON_ROOT itself from being deleted.
+prune_empty_icon_dirs() {
+  [ -d "$ICON_ROOT" ] || return 0
+  find "$ICON_ROOT" -mindepth 1 -type d -empty -delete 2>/dev/null || true
+}
+
+# Copy a file that is already a valid icon into its size bucket, unchanged.
+_install_icon_verbatim() {
+  local src=$1 app_id=$2 dim=$3 ext=$4
+  local dir="$ICON_ROOT/$dim/apps"
+  mkdir -p "$dir" || return 1
+  cp -f "$src" "$dir/$app_id.$ext" || return 1
+  record icon "$dir/$app_id.$ext"
+}
+
+# Install one image as <app_id>. SVGs go to scalable untouched. A raster image
+# that is already a square PNG at a standard size is copied as-is, so bundled
+# icons stay byte-identical. Anything else -- a JPEG, an odd size, a non-square
+# image -- is converted to real PNG data (PNG32: guarantees that, rather than
+# trusting the source's format), fitted onto a square transparent canvas so it
+# isn't distorted, and written into every standard bucket it can fill.
+# Echoes the size(s) installed.
+install_icon_file() {
+  local src=$1 app_id=$2
+  src=$(readlink -f "$src") || return 1
+  [ -s "$src" ] || return 1
+
+  local mime; mime=$(file -Lb --mime-type "$src" 2>/dev/null) || return 1
+  case "$mime" in
+    image/svg*)
+      _install_icon_verbatim "$src" "$app_id" scalable svg || return 1
+      printf 'scalable'
+      return 0 ;;
+    image/*) ;;
+    *) return 1 ;;
+  esac
+
+  # `identify -format` emits no trailing newline, so `read` would report
+  # failure even after setting the variables. Capture and split instead.
+  local dims w h
+  dims=$(identify -format '%w %h' "$src[0]" 2>/dev/null) || return 1
+  w=${dims%% *}; h=${dims##* }
+  [ -n "$w" ] && [ -n "$h" ] || return 1
+
+  # Already a well-formed icon? Keep it exactly as shipped.
+  if [ "$mime" = image/png ] && [ "$w" = "$h" ] && is_standard_size "$w"; then
+    _install_icon_verbatim "$src" "$app_id" "${w}x${h}" png || return 1
+    printf '%sx%s' "$w" "$h"
+    return 0
+  fi
+
+  local conv; conv=$(icon_converter)
+  if [ -z "$conv" ]; then
+    # Without ImageMagick we cannot resample; a verbatim copy would land in a
+    # bucket no launcher searches, so refuse rather than install a dud.
+    warn "ImageMagick is needed to convert this icon (${w}x${h} ${mime})"
+    return 1
+  fi
+
+  # Fill every standard bucket up to the source's own size; upscaling a small
+  # source would only invent detail. A source smaller than the smallest target
+  # still gets one bucket so it is at least findable.
+  local -a targets=()
+  local longest=$w s
+  [ "$h" -gt "$longest" ] && longest=$h
+  for s in "${ICON_TARGET_SIZES[@]}"; do
+    [ "$s" -le "$longest" ] && targets+=("$s")
+  done
+  if [ ${#targets[@]} -eq 0 ]; then
+    for s in "${HICOLOR_SIZES[@]}"; do
+      [ "$s" -ge "$longest" ] && { targets=("$s"); break; }
+    done
+    [ ${#targets[@]} -eq 0 ] && targets=(512)
+  fi
+
+  local dir dest out=""
+  for s in "${targets[@]}"; do
+    dir="$ICON_ROOT/${s}x${s}/apps"
+    dest="$dir/$app_id.png"
+    mkdir -p "$dir" || continue
+    if "$conv" "$src[0]" -background none -alpha set \
+         -resize "${s}x${s}" -gravity center -extent "${s}x${s}" \
+         "PNG32:$dest" 2>/dev/null; then
+      record icon "$dest"
+      out="$out${out:+ }${s}x${s}"
+    else
+      rm -f "$dest"
+    fi
+  done
+
+  [ -n "$out" ] || return 1
+  printf '%s' "$out"
+}
+
+# Install every icon the AppImage ships, so the launcher can pick a crisp size.
+install_icons() {
+  local root=$1 app_id=$2 found=0 dim f
+  local -a sources=()
+
+  while IFS= read -r f; do sources+=("$f"); done < <(find_icons "$root")
+
+  for f in "${sources[@]}"; do
+    if dim=$(install_icon_file "$f" "$app_id"); then
+      found=1
+      step "icon ${dim}"
+    fi
+  done
+
+  # Fall back to .DirIcon, which every AppImage is supposed to carry.
+  if [ "$found" -eq 0 ] && [ -e "$root/.DirIcon" ]; then
+    if dim=$(install_icon_file "$root/.DirIcon" "$app_id"); then
+      found=1
+      step "icon ${dim} (from .DirIcon)"
+    fi
+  fi
+
+  [ "$found" -eq 1 ]
+}
+
+# ---------------------------------------------------------------------------
+# desktop entry
+# ---------------------------------------------------------------------------
+
+# Replace the program in an Exec= value, keeping its arguments and field codes.
+rewrite_exec() {
+  local value=$1 target=$2 rest=""
+  case "$value" in
+    *' '*) rest=" ${value#* }" ;;
+  esac
+  printf 'Exec="%s"%s' "$target" "$rest"
+}
+
+# Rewrite the embedded entry: point every Exec (including Desktop Actions) at
+# the installed AppImage, retarget Icon, and set TryExec. Everything else -
+# Categories, MimeType, StartupWMClass, translations - is carried through as-is.
+write_desktop_entry() {
+  local src=$1 dest=$2 target=$3 app_id=$4 name=$5 icon_ok=$6
+  local line key have_tryexec=0
+
+  : >"$dest"
+  while IFS= read -r line || [ -n "$line" ]; do
+    line=${line%$'\r'}
+    key=${line%%=*}
+    case "$key" in
+      Exec)     line=$(rewrite_exec "${line#Exec=}" "$target") ;;
+      TryExec)  line="TryExec=$target"; have_tryexec=1 ;;
+      Icon)     if [ "$icon_ok" = 1 ]; then line="Icon=$app_id"
+                else line="Icon=application-x-executable"; fi ;;
+      Name)     [ -n "$name" ] && line="Name=$name" ;;
+      # These describe the bundle, not the installed app.
+      X-AppImage-Version|X-AppImage-BuildId|X-AppImage-Old-Name) continue ;;
+    esac
+    printf '%s\n' "$line" >>"$dest"
+  done <"$src"
+
+  if [ "$have_tryexec" -eq 0 ]; then
+    # Insert TryExec into the [Desktop Entry] group, not a trailing action group.
+    awk -v t="TryExec=$target" '
+      /^\[Desktop Entry\]/ { print; print t; next }
+      { print }
+    ' "$dest" >"$dest.tmp" && mv "$dest.tmp" "$dest"
+  fi
+}
+
+synthesize_desktop_entry() {
+  local dest=$1 target=$2 app_id=$3 name=$4 icon_ok=$5 icon
+  if [ "$icon_ok" = 1 ]; then icon=$app_id; else icon=application-x-executable; fi
+  cat >"$dest" <<EOF
+[Desktop Entry]
+Type=Application
+Name=$name
+Exec="$target" %U
+TryExec=$target
+Icon=$icon
+Terminal=false
+Categories=Utility;
+EOF
+}
+
+# ---------------------------------------------------------------------------
+# commands
+# ---------------------------------------------------------------------------
+
+cmd_list() {
+  local m id name path size count=0
+  shopt -s nullglob
+  for m in "$MANIFEST_DIR"/*.manifest; do
+    id=${m##*/}; id=${id%.manifest}
+    name=$(sed -n 's/^name=//p' "$m" | head -1)
+    path=$(sed -n 's/^appimage=//p' "$m" | head -1)
+    size=$( [ -f "$path" ] && du -h "$path" 2>/dev/null | cut -f1 || echo '?' )
+    printf '%s%-22s%s %-30s %6s  %s%s%s\n' \
+      "$C_B" "$id" "$C_0" "${name:-$id}" "$size" "$C_DIM" "${path:-missing}" "$C_0"
+    count=$((count+1))
+  done
+  shopt -u nullglob
+  [ "$count" -eq 0 ] && printf '%sNo AppImages installed.%s\n' "$C_DIM" "$C_0"
+  return 0
+}
+
+cmd_uninstall() {
+  local id=$1
+  local manifest="$MANIFEST_DIR/$id.manifest"
+  local key value name removed=0
+  [ -f "$manifest" ] || die "'$id' is not installed. Try: appimage-install --list"
+
+  name=$(sed -n 's/^name=//p' "$manifest" | head -1)
+  info "Removing ${C_B}${name:-$id}${C_0}"
+
+  while IFS='=' read -r key value; do
+    case "$key" in
+      appimage|desktop|bin|icon) ;;
+      *) continue ;;
+    esac
+    [ -n "$value" ] || continue
+    if ! is_managed_path "$value"; then
+      warn "refusing to delete unmanaged path: $value"
+      continue
+    fi
+    if [ -e "$value" ] || [ -L "$value" ]; then
+      rm -f "$value" && { step "removed ${value/#$HOME/\~}"; removed=$((removed+1)); }
+    fi
+  done <"$manifest"
+
+  rm -f "$manifest"
+  prune_empty_icon_dirs
+  refresh_caches
+  info "Removed $removed file(s)."
+}
+
+cmd_install() {
+  local src=$1 override_name=$2 override_icon=$3 keep=$4
+  local app_id name target root embedded desktop_dest icon_ok=0 dim
+
+  [ -e "$src" ] || die "file not found: $src"
+  [ -f "$src" ] || die "not a regular file: $src"
+  src=$(readlink -f "$src")
+  is_appimage "$src" || die "not an AppImage (missing ELF + AppImage magic): $src"
+
+  chmod +x "$src" 2>/dev/null || true
+
+  # Deliberately not `local`: the EXIT trap fires after this function returns.
+  WORKDIR=$(mktemp -d)
+  trap 'rm -rf "${WORKDIR:-}"' EXIT
+  local tmp=$WORKDIR
+
+  info "Inspecting ${src##*/}"
+  extract_metadata "$src" "$tmp" || warn "could not unpack the AppImage; falling back to filename metadata"
+  root="$tmp/squashfs-root"
+  embedded=$(find_desktop "$root" || true)
+
+  # --- identity -----------------------------------------------------------
+  if [ -n "$override_name" ]; then
+    name=$override_name
+    app_id=$(slugify "$override_name")
+  elif [ -n "$embedded" ]; then
+    name=$(sed -n 's/^Name=//p' "$embedded" 2>/dev/null | head -1 || true)
+    app_id=${embedded##*/}; app_id=$(slugify "${app_id%.desktop}")
+    [ -n "$name" ] || name=$(name_from_filename "$src")
+  else
+    name=$(name_from_filename "$src")
+    app_id=$(slugify "$name")
+  fi
+  [ -n "$app_id" ] || app_id=$(slugify "$(name_from_filename "$src")")
+  [ -n "$app_id" ] || die "could not determine an application id; pass --name"
+
+  target="$APP_DIR/$app_id.AppImage"
+  desktop_dest="$DESKTOP_DIR/$app_id.desktop"
+
+  # --- replace any previous install (but never the file we were handed) ---
+  if [ -f "$MANIFEST_DIR/$app_id.manifest" ]; then
+    step "replacing existing install of '$app_id'"
+    local key value
+    while IFS='=' read -r key value; do
+      case "$key" in appimage|desktop|bin|icon) ;; *) continue ;; esac
+      [ -n "$value" ] || continue
+      is_managed_path "$value" || continue
+      [ "$(readlink -f "$value" 2>/dev/null)" = "$src" ] && continue
+      rm -f "$value" 2>/dev/null || true
+    done <"$MANIFEST_DIR/$app_id.manifest"
+  fi
+
+  mkdir -p "$APP_DIR" "$DESKTOP_DIR" "$ICON_ROOT" "$BIN_DIR" "$MANIFEST_DIR"
+  MANIFEST_TMP="$tmp/manifest"
+  : >"$MANIFEST_TMP"
+  record name "$name"
+
+  # --- binary -------------------------------------------------------------
+  if [ "$src" = "$target" ]; then
+    step "already at $(printf '%s' "${target/#$HOME/\~}")"
+  elif [ "$keep" = 1 ]; then
+    cp -f "$src" "$target"; step "copied to ${target/#$HOME/\~}"
+  else
+    mv -f "$src" "$target" 2>/dev/null || { cp -f "$src" "$target" && rm -f "$src"; }
+    step "moved to ${target/#$HOME/\~}"
+  fi
+  chmod +x "$target"
+  record appimage "$target"
+
+  # --- icons --------------------------------------------------------------
+  if [ -n "$override_icon" ]; then
+    [ -f "$override_icon" ] || die "icon file not found: $override_icon"
+    if dim=$(install_icon_file "$override_icon" "$app_id"); then
+      icon_ok=1; step "icon $dim (from --icon)"
+    else
+      warn "could not read icon file: $override_icon"
+    fi
+  elif install_icons "$root" "$app_id"; then
+    icon_ok=1
+  else
+    warn "no icon found inside the AppImage; using a generic one (pass --icon to fix)"
+  fi
+
+  # --- desktop entry ------------------------------------------------------
+  if [ -n "$embedded" ]; then
+    write_desktop_entry "$embedded" "$desktop_dest" "$target" "$app_id" "$override_name" "$icon_ok"
+    step "desktop entry from embedded metadata"
+  else
+    synthesize_desktop_entry "$desktop_dest" "$target" "$app_id" "$name" "$icon_ok"
+    step "desktop entry synthesized"
+  fi
+  chmod 644 "$desktop_dest"
+  record desktop "$desktop_dest"
+
+  if command -v desktop-file-validate >/dev/null 2>&1; then
+    desktop-file-validate "$desktop_dest" >/dev/null 2>&1 ||
+      warn "the generated desktop entry has validation warnings: $desktop_dest"
+  fi
+
+  # --- CLI launcher -------------------------------------------------------
+  if [ -e "$BIN_DIR/$app_id" ] && [ ! -L "$BIN_DIR/$app_id" ]; then
+    warn "$BIN_DIR/$app_id exists and is not a symlink; skipping CLI launcher"
+  else
+    ln -sfn "$target" "$BIN_DIR/$app_id"
+    record bin "$BIN_DIR/$app_id"
+    step "cli launcher: $app_id"
+  fi
+
+  cp -f "$MANIFEST_TMP" "$MANIFEST_DIR/$app_id.manifest"
+  prune_empty_icon_dirs
+  refresh_caches
+
+  info "Installed ${C_B}$name${C_0} - search for it as \"$name\", or run \`$app_id\`."
+
+  have_fuse || warn "libfuse.so.2 was not found. AppImages need FUSE 2 to run.
+           On Arch: sudo pacman -S fuse2
+           (or run it once with --appimage-extract-and-run)"
+  case ":$PATH:" in
+    *":$BIN_DIR:"*) ;;
+    *) warn "$BIN_DIR is not on your PATH, so \`$app_id\` won't work from a shell." ;;
+  esac
+}
+
+# ---------------------------------------------------------------------------
+# argument parsing
+# ---------------------------------------------------------------------------
+
+main() {
+  local name="" icon="" keep=0 file=""
+
+  [ $# -eq 0 ] && { usage; exit 1; }
+
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -h|--help)      usage; exit 0 ;;
+      -l|--list)      cmd_list; exit 0 ;;
+      -u|--uninstall) [ $# -ge 2 ] || die "--uninstall needs an app id"
+                      cmd_uninstall "$(slugify "$2")"; exit 0 ;;
+      -n|--name)      [ $# -ge 2 ] || die "--name needs a value"; name=$2; shift 2 ;;
+      -i|--icon)      [ $# -ge 2 ] || die "--icon needs a path"; icon=$2; shift 2 ;;
+      -k|--keep)      keep=1; shift ;;
+      --)             shift; file=${1:-}; break ;;
+      -*)             die "unknown option: $1  (try --help)" ;;
+      *)              [ -n "$file" ] && die "expected one AppImage, got extra argument: $1"
+                      file=$1; shift ;;
+    esac
+  done
+
+  [ -n "$file" ] || { usage; exit 1; }
+  cmd_install "$file" "$name" "$icon" "$keep"
+}
+
+main "$@"

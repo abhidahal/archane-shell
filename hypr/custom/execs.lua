@@ -1,5 +1,7 @@
--- archane autostart additions (end-4's hyprland/execs.lua still runs first).
-hl.on("hyprland.start", function()
-	hl.exec_cmd("[workspace special:obsidian silent] obsidian")
-	hl.exec_cmd("sleep 1 && hyprpm reload")
+-- You can make apps auto-start here
+-- Relevant Hyprland wiki section: https://wiki.hyprland.org/Configuring/Keywords/#executing
+
+hl.on("hyprland.start", function ()
+    -- Input method
+    -- hl.exec_cmd("fcitx5")
 end)

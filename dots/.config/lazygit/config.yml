@@ -1,0 +1,409 @@
+gui:
+  customIcons:
+    filenames: {}
+    extensions: {}
+  # Slightly faster scrolling with a comfortable look-ahead margin
+  scrollHeight: 3
+  scrollPastBottom: true
+  scrollOffMargin: 3
+  scrollOffBehavior: margin
+  tabWidth: 4
+  mouseEvents: true
+  skipAmendWarning: false
+  skipDiscardChangeWarning: false
+  skipStashWarning: false
+  skipNoStagedFilesWarning: false
+  skipRewordInEditorWarning: false
+  skipSwitchWorktreeOnCheckoutWarning: false
+  sidePanelWidth: 0.3333
+  # Accordion effect: focused side panel gets more space
+  expandFocusedSidePanel: true
+  expandedSidePanelWeight: 3
+  mainPanelSplitMode: flexible
+  enlargedSideViewLocation: left
+  wrapLinesInDiffView: true
+  useHunkModeInDiffView: true
+  language: auto
+  timeFormat: "02 Jan 06"
+  shortTimeFormat: "15:04"
+  theme:
+    activeBorderColor:
+      - "#e06c75"
+      - "bold"
+    inactiveBorderColor:
+      - "#7f848e"
+    searchingActiveBorderColor:
+      - "#98c379"
+      - "bold"
+    optionsTextColor:
+      - "#61afef"
+    selectedLineBgColor:
+      - "#3b4048"
+    inactiveViewSelectedLineBgColor:
+      - "bold"
+    cherryPickedCommitFgColor:
+      - "#61afef"
+    cherryPickedCommitBgColor:
+      - "#c678dd"
+    markedBaseCommitFgColor:
+      - "#e5c07b"
+    markedBaseCommitBgColor:
+      - "#4b5263"
+    unstagedChangesColor:
+      - "#e06c75"
+    defaultFgColor:
+      - "default"
+    # See https://github.com/jesseduffield/lazygit/blob/master/docs/Config.md#custom-author-color
+    authorColors: {"abhidahal": "#4ff9be"}
+    # Branch color patterns - mid-saturation palette readable on dark AND light backgrounds
+    branchColorPatterns:
+      "^main": "#4ff9be"
+      "^feat/": "#61afef"
+      "^feature/": "#61afef"
+      "^fix/": "#e5c07b"
+      "^hotfix/": "#e06c75"
+      "^quickfix/": "#e06c75"
+      "^pr-": "#c678dd"
+      "^chore/": "#98c379"
+      "^docs/": "#56b6c2"
+      "^refactor/": "#d19a66"
+      "^test/": "#abb2bf"
+  commitLength:
+    show: true
+  showListFooter: true
+  showFileTree: true
+  showRootItemInFileTree: true
+  # Folders first makes tree navigation faster
+  fileTreeSortOrder: foldersFirst
+  fileTreeSortCaseSensitive: true
+  # Show +lines/-lines per file at a glance
+  showNumstatInFilesView: true
+  # Disable tips for experienced users
+  showRandomTip: false
+  showCommandLog: true
+  showBottomLine: true
+  showPanelJumps: true
+  nerdFontsVersion: "3"
+  showFileIcons: true
+  commitAuthorShortLength: 2
+  commitAuthorLongLength: 17
+  commitHashLength: 8
+  # Show commit hash alongside branch names in branches view
+  showBranchCommitHash: true
+  # Show ↑N↓N divergence from base branch in branches view
+  showDivergenceFromBaseBranch: arrowAndNumber
+  commandLogSize: 6
+  splitDiff: auto
+  screenMode: normal
+  border: rounded
+  animateExplosion: true
+  portraitMode: auto
+  portraitModeAutoMaxWidth: 84
+  portraitModeAutoMinHeight: 46
+  # Fuzzy matching is far more forgiving than strict substring search
+  filterMode: fuzzy
+  spinner:
+    frames:
+      - "\U000F0A9E"
+      - "\U000F0A9F"
+      - "\U000F0AA0"
+      - "\U000F0AA0"
+      - "\U000F0AA1"
+      - "\U000F0AA2"
+      - "\U000F0AA3"
+      - "\U000F0AA4"
+      - "\U000F0AA5"
+    rate: 80
+  statusPanelView: dashboard
+  switchToFilesAfterStashPop: true
+  switchToFilesAfterStashApply: true
+  # Panel-jump key (1-5) cycles to next tab when already on that panel
+  switchTabsWithPanelJumpKeys: true
+git:
+  # delta with ANSI syntax theme - adapts to terminal foreground/background palette
+  # Requires: git-delta (pacman -S git-delta)
+  diffRenderers:
+    - colorArg: always
+      command: delta --paging=never --syntax-theme="ansi"
+      useConfig: false
+  commit:
+    signOff: false
+    autoWrapCommitMessage: true
+    autoWrapWidth: 72
+  merging:
+    manualCommit: false
+    args: ""
+    squashMergeMessage: "Squash merge {{selectedRef}} into {{currentBranch}}"
+  mainBranches:
+    - master
+    - main
+  skipHookPrefix: WIP
+  autoFetch: true
+  autoRefresh: true
+  # Keep ALL local branches fast-forwarded to upstream, not just main branches
+  autoForwardBranches: allBranches
+  fetchAll: true
+  autoStageResolvedConflicts: true
+  # Branch log timeline - mirrors lazygit's native commit view styling:
+  # graph · yellow hash · short date · padded author · auto-colored refs · message · dim relative time
+  branchLogCmd: "git log --graph --color=always --abbrev-commit --decorate --date=format:'%b %d %y' --format='%C(yellow)%h %C(green)%<(9,trunc)%ad %C(bold blue)%<(15,trunc)%aN%Creset%C(auto)%d%Creset %s %C(8)(%ar)%Creset' {{branchName}} --"
+  allBranchesLogCmds:
+    - "git log --graph --all --color=always --abbrev-commit --decorate --date=format:'%b %d %y' --format='%C(yellow)%h %C(green)%<(9,trunc)%ad %C(bold blue)%<(15,trunc)%aN%Creset%C(auto)%d%Creset %s %C(8)(%ar)%Creset'"
+  ignoreWhitespaceInDiffView: false
+  # More context lines around each hunk (was 3)
+  diffContextSize: 5
+  renameSimilarityThreshold: 50
+  overrideGpg: false
+  disableForcePushing: false
+  commitPrefix: []
+  commitPrefixes: {}
+  branchPrefix: ""
+  # Render :rocket: → 🚀 etc. in commit messages
+  parseEmoji: true
+  log:
+    order: topo-order
+    showGraph: always
+    showWholeGraph: false
+  # Show most-recently-touched branches first (more useful than chronological)
+  localBranchSortOrder: recency
+  remoteBranchSortOrder: date
+  truncateCopiedCommitHashesTo: 12
+update:
+  # Silent background updates - no interruption mid-workflow
+  method: background
+  days: 14
+refresher:
+  refreshInterval: 10
+  # Fetch every 2 minutes instead of 1 - less network noise
+  fetchInterval: 120
+confirmOnQuit: false
+quitOnTopLevelReturn: false
+os:
+  edit: ""
+  editAtLine: ""
+  editAtLineAndWait: ""
+  editInTerminal: false
+  openDirInEditor: ""
+  # Leave blank to respect $VISUAL / $EDITOR environment variables
+  editPreset: ""
+  open: ""
+  openLink: ""
+  copyToClipboardCmd: ""
+  readFromClipboardCmd: ""
+  shellFunctionsFile: ""
+# Skip the "did you know?" splash on every open
+disableStartupPopups: true
+# ─── Custom commands ─────────────────────────────────────────────────────────
+# These add new keys; no existing bindings are changed.
+customCommands:
+  # (status panel) Open the remote origin URL in a browser
+  # Works for both SSH (git@github.com:…) and HTTPS remote URLs
+  - key: "b"
+    context: status
+    description: "Open repo in browser"
+    command: "xdg-open \"$(git remote get-url origin | sed -E 's|git@([^:]+):|https://\\1/|; s|\\.git$||')\" 2>/dev/null"
+  # (files panel) Stash with a descriptive message via an input prompt
+  - key: "<c-n>"
+    context: files
+    description: "Named stash (with message)"
+    prompts:
+      - type: input
+        title: "Stash message:"
+        key: "Message"
+        initialValue: ""
+    command: "git stash push -m '{{.Form.Message}}'"
+    loadingText: "Stashing..."
+  # (local branches) Open browser PR-creation page for the selected branch
+  # Requires: github-cli (pacman -S github-cli) and `gh auth login`
+  - key: "<c-g>"
+    context: localBranches
+    description: "Create PR in browser (gh)"
+    command: "gh pr create --web"
+  # (files panel) Browse the full commit history for the currently selected file
+  - key: "<c-l>"
+    context: files
+    description: "File commit history"
+    command: "git log --follow --oneline --graph --color=always -- '{{.SelectedFile.Name}}' | less -R"
+    output: terminal
+services: {}
+notARepository: prompt
+promptToReturnFromSubprocess: true
+# ─── Keybindings - UNCHANGED ──────────────────────────────────────────────────
+keybinding:
+  universal:
+    quit: q
+    quit-alt1: <c-c>
+    suspendApp: <c-z>
+    return: <esc>
+    quitWithoutChangingDirectory: Q
+    togglePanel: <tab>
+    prevItem: <up>
+    nextItem: <down>
+    prevItem-alt: k
+    nextItem-alt: j
+    prevPage: ","
+    nextPage: .
+    scrollLeft: H
+    scrollRight: L
+    gotoTop: <
+    gotoBottom: ">"
+    gotoTop-alt: <home>
+    gotoBottom-alt: <end>
+    toggleRangeSelect: v
+    rangeSelectDown: <s-down>
+    rangeSelectUp: <s-up>
+    prevBlock: <left>
+    nextBlock: <right>
+    prevBlock-alt: h
+    nextBlock-alt: l
+    nextBlock-alt2: <tab>
+    prevBlock-alt2: <backtab>
+    jumpToBlock:
+      - "1"
+      - "2"
+      - "3"
+      - "4"
+      - "5"
+    focusMainView: "0"
+    nextMatch: "n"
+    prevMatch: "N"
+    startSearch: /
+    optionMenu: <disabled>
+    optionMenu-alt1: "?"
+    select: <space>
+    goInto: <enter>
+    confirm: <enter>
+    confirmMenu: <enter>
+    confirmSuggestion: <enter>
+    confirmInEditor: <a-enter>
+    confirmInEditor-alt: <c-s>
+    remove: d
+    new: "n"
+    edit: e
+    openFile: o
+    scrollUpMain: <pgup>
+    scrollDownMain: <pgdown>
+    scrollUpMain-alt1: K
+    scrollDownMain-alt1: J
+    scrollUpMain-alt2: <c-u>
+    scrollDownMain-alt2: <c-d>
+    executeShellCommand: ":"
+    createRebaseOptionsMenu: m
+    # 'Files' appended for legacy reasons
+    pushFiles: P
+    # 'Files' appended for legacy reasons
+    pullFiles: p
+    refresh: R
+    createPatchOptionsMenu: <c-p>
+    nextTab: "]"
+    prevTab: "["
+    nextScreenMode: +
+    prevScreenMode: _
+    cycleDiffRenderers: "|"
+    undo: z
+    redo: Z
+    filteringMenu: <c-s>
+    diffingMenu: W
+    diffingMenu-alt: <c-e>
+    copyToClipboard: <c-o>
+    openRecentRepos: <c-r>
+    submitEditorText: <enter>
+    extrasMenu: "@"
+    toggleWhitespaceInDiffView: <c-w>
+    increaseContextInDiffView: "}"
+    decreaseContextInDiffView: "{"
+    increaseRenameSimilarityThreshold: )
+    decreaseRenameSimilarityThreshold: (
+    openDiffTool: <c-t>
+    newWorktree: w
+  status:
+    checkForUpdate: u
+    recentRepos: <enter>
+    allBranchesLogGraph: a
+    allBranchesLogGraphReverse: A
+  files:
+    commitChanges: c
+    commitChangesWithoutHook: w
+    amendLastCommit: A
+    commitChangesWithEditor: C
+    findBaseCommitForFixup: <c-f>
+    confirmDiscard: x
+    ignoreFile: i
+    refreshFiles: r
+    stashAllChanges: s
+    viewStashOptions: S
+    toggleStagedAll: a
+    viewResetOptions: D
+    fetch: f
+    toggleTreeView: "`"
+    openMergeOptions: M
+    openStatusFilter: <c-b>
+    copyFileInfoToClipboard: "y"
+    collapseAll: "-"
+    expandAll: =
+  branches:
+    createPullRequest: o
+    viewPullRequestOptions: O
+    openPullRequestInBrowser: G
+    copyPullRequestURL: <c-y>
+    checkoutBranchByName: c
+    forceCheckoutBranch: F
+    checkoutPreviousBranch: "-"
+    rebaseBranch: r
+    renameBranch: R
+    mergeIntoCurrentBranch: M
+    moveCommitsToNewBranch: "N"
+    viewGitFlowOptions: i
+    fastForward: f
+    createTag: T
+    pushTag: P
+    setUpstream: u
+    fetchRemote: f
+    addForkRemote: F
+    sortOrder: s
+  commits:
+    squashDown: s
+    renameCommit: r
+    renameCommitWithEditor: R
+    viewResetOptions: g
+    markCommitAsFixup: f
+    setFixupMessage: c
+    createFixupCommit: F
+    squashAboveCommits: S
+    moveDownCommit: <c-j>
+    moveUpCommit: <c-k>
+    amendToCommit: A
+    resetCommitAuthor: a
+    pickCommit: p
+    revertCommit: t
+    cherryPickCopy: C
+    pasteCommits: V
+    markCommitAsBaseForRebase: B
+    tagCommit: T
+    checkoutCommit: <space>
+    copyCommitAttributeToClipboard: "y"
+    openLogMenu: <c-l>
+    openInBrowser: o
+    openPullRequestInBrowser: G
+    viewBisectOptions: b
+    startInteractiveRebase: i
+    selectCommitsOfCurrentBranch: "*"
+  amendAttribute:
+    resetAuthor: a
+    setAuthor: A
+    addCoAuthor: c
+  stash:
+    popStash: g
+    renameStash: r
+  commitFiles:
+    checkoutCommitFile: c
+  main:
+    toggleSelectHunk: a
+    pickBothHunks: b
+    editSelectHunk: E
+  submodules:
+    init: i
+    update: u
+    bulkMenu: b
+  commitMessage:
+    commitMenu: <c-o>

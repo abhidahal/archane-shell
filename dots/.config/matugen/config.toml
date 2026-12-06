@@ -1,0 +1,58 @@
+[config]
+version_check = false
+
+[templates.m3colors]
+input_path = '~/.config/matugen/templates/colors.json'
+output_path = '~/.local/state/quickshell/user/generated/colors.json'
+
+[templates.hyprland]
+input_path = '~/.config/matugen/templates/hyprland/colors.conf'
+output_path = '~/.config/hypr/hyprland/colors.conf'
+
+[templates.hyprlock]
+input_path = '~/.config/matugen/templates/hyprland/hyprlock-colors.conf'
+output_path = '~/.config/hypr/hyprlock/colors.conf'
+
+[templates.fuzzel]
+input_path = '~/.config/matugen/templates/fuzzel/fuzzel_theme.ini'
+output_path = '~/.config/fuzzel/fuzzel_theme.ini'
+
+[templates.gtk3]
+input_path = '~/.config/matugen/templates/gtk-3.0/gtk.css'
+output_path = '~/.config/gtk-3.0/gtk.css'
+
+[templates.gtk4]
+input_path = '~/.config/matugen/templates/gtk-4.0/gtk.css'
+output_path = '~/.config/gtk-4.0/gtk.css'
+
+[templates.kde_colors]
+input_path = '~/.config/matugen/templates/kde/color.txt'
+output_path = '~/.local/state/quickshell/user/generated/color.txt'
+
+[templates.wallpaper]
+input_path = '~/.config/matugen/templates/wallpaper.txt'
+output_path = '~/.local/state/quickshell/user/generated/wallpaper/path.txt'
+
+[templates.obsidian]
+input_path  = '~/.config/matugen/templates/obsidian/obsidian-theme.css'
+output_path = '~/Documents/.obsidian/snippets/matugen-theme.css'
+
+[templates.lazygit]
+input_path  = '~/.config/matugen/templates/lazy/lazygit.yml'
+output_path = '~/.config/lazygit/theme.yml'
+# lazygit reads config.yml + theme.yml natively via `lazygit -ucf` (see the
+# `lg` alias); no merge post-hook needed. config.yml stays static, theme.yml
+# is matugen's sole output for this template.
+
+[templates.claude_code]
+input_path  = '~/.config/matugen/templates/claude/theme.json'
+output_path = '~/.claude/themes/matugen.json'
+
+[templates.ghdash]
+input_path  = '~/.config/matugen/templates/lazy/gh-dash.yml'
+output_path = '~/.config/gh-dash/theme.yml'
+# gh-dash reads a single config file (no -ucf-style merge), so theme values
+# are folded into config.yml in place via yq. config.yml lives at ~/.config
+# as a real file (see SYMLINK_COPY_ONLY in symlink-files.sh) - the merge
+# rewrites it on every theme change but never touches the repo.
+post_hook = "yq eval-all 'select(fileIndex == 0) * select(fileIndex == 1)' ~/.config/gh-dash/config.yml ~/.config/gh-dash/theme.yml > ~/.config/gh-dash/.config.yml.tmp && mv ~/.config/gh-dash/.config.yml.tmp ~/.config/gh-dash/config.yml"

@@ -1,3 +1,6 @@
--- archane: general settings live in the owned hyprland/general.lua.
--- This file only adds plugin config (hyprglass), which needs the defaults loaded.
-require("custom.archane.plugins")
+-- Put general config stuff here
+-- Here's a list of every variable: https://wiki.hyprland.org/Configuring/Variables/
+
+-- hl.keyword("monitor", ",addreserved, 0, 0, 0, 0") -- Custom reserved area
+
+-- HDMI port: mirror display. To see device name, use `hyprctl monitors`

@@ -1,0 +1,10 @@
+# Generated at runtime (matugen, nwg-displays, quickshell). `archane hypr use`
+# carries them over from the previously active config.
+/hyprland/colors.lua
+/hyprlock/colors.conf
+/monitors.conf
+/monitors.lua
+/workspaces.conf
+/workspaces.lua
+/hyprland/shellOverrides/
+/cheat_categories.json

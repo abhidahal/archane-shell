@@ -5,7 +5,9 @@
 #   end4-pC    is the shell base, pinned in upstream.lock
 #   archane    = end4-pC  + quickshell/patches/*.patch  + quickshell/overlay/
 #                → ~/.config/quickshell/archane
-#              + hypr/custom/ (end-4's override hooks) + hypr/owned/ (files we replace)
+#   hypr/      my complete Hyprland config. ~/.config/hypr is a symlink to either
+#              this tree or ~/.config/hypr-end4 (end-4's config): `archane hypr toggle`
+#   dots/      my other dotfiles, copied over end-4's after it installs
 #
 # Run `archane help` for commands.
 set -euo pipefail
@@ -17,7 +19,11 @@ WORK="$ROOT/.work/end4-pC"
 PATCHES="$ROOT/quickshell/patches"
 OVERLAY="$ROOT/quickshell/overlay"
 QS_TARGET="${ARCHANE_QS_TARGET:-$HOME/.config/quickshell/archane}"
-HYPR_TARGET="${ARCHANE_HYPR_TARGET:-$HOME/.config/hypr}"
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}"
+HYPR_LINK="${ARCHANE_HYPR_LINK:-$CONF/hypr}"
+HYPR_END4="${ARCHANE_HYPR_END4:-$CONF/hypr-end4}"
+HYPR_MINE="$ROOT/hypr"
+DOTS="$ROOT/dots"
 PC_MIRROR="$CACHE/end4-pC.git"
 END4_DIR="$CACHE/dots-hyprland"
 BRANCH=archane
@@ -174,55 +180,195 @@ cmd_build() {
 	fi
 }
 
-# ── hyprland layer ──────────────────────────────────────────────────────────
-cmd_hypr() {
-	[[ -d $HYPR_TARGET/hyprland ]] || die "$HYPR_TARGET/hyprland missing. Install end-4 first (archane install)."
-	mkdir -p "$STATE"
-	local bak
-	bak="$STATE/backup/hypr-$(date +%Y%m%d-%H%M%S)"
-	# Back up everything we're about to overwrite, once per run.
-	mkdir -p "$bak"
-	(cd "$ROOT/hypr/custom" && find . -type f) | while read -r f; do
-		if [[ -f $HYPR_TARGET/custom/$f ]]; then install -D -m644 "$HYPR_TARGET/custom/$f" "$bak/custom/$f"; fi
-	done
-	(cd "$ROOT/hypr/owned" && find . -type f) | while read -r f; do
-		if [[ -f $HYPR_TARGET/$f ]]; then install -D -m644 "$HYPR_TARGET/$f" "$bak/$f"; fi
-	done
-	rsync -a "$ROOT/hypr/custom/" "$HYPR_TARGET/custom/"
-	rsync -a "$ROOT/hypr/owned/" "$HYPR_TARGET/"
-	# Refuse to leave a config Hyprland can't parse: verify, roll back on failure.
-	if command -v Hyprland >/dev/null; then
-		local result
-		result=$( { Hyprland --verify-config -c "$HYPR_TARGET/hyprland.lua" 2>&1 || true; } | sed -n '/Config parsing result/,$p')
-		if ! grep -q '^config ok' <<<"$result"; then
-			printf '%s\n' "$result" >&2
-			local f
-			{ (cd "$ROOT/hypr/custom" && find . -type f -printf 'custom/%P\n'); (cd "$ROOT/hypr/owned" && find . -type f -printf '%P\n'); } |
-				while read -r f; do
-					if [[ -f $bak/$f ]]; then cp "$bak/$f" "$HYPR_TARGET/$f"; else rm -f "$HYPR_TARGET/$f"; fi
-				done
-			find "$HYPR_TARGET/custom" -mindepth 1 -type d -empty -delete
-			die "Hyprland rejected the config; rolled back to the previous files."
-		fi
-		ok "Hyprland --verify-config: ok"
-	fi
-	# Remember which end-4 version each owned file replaced, for `archane sync`.
-	(cd "$ROOT/hypr/owned" && find . -type f -printf '%P\n') >"$STATE/owned-files"
-	echo "$END4_REF" >"$STATE/owned-against"
-	ok "Installed Hyprland layer (backup of replaced files: $bak)"
-	if pgrep -x Hyprland >/dev/null; then
-		hyprctl reload >/dev/null && ok "hyprctl reload"
-	fi
+# ── hyprland profiles ───────────────────────────────────────────────────────
+# ~/.config/hypr is a symlink; everything (Hyprland, hypridle, hyprlock, matugen,
+# quickshell) keeps using that path, so a switch is just re-pointing it.
+# Files generated at runtime that both configs need — carried on every switch:
+RUNTIME_FILES=(hyprland/colors.lua hyprlock/colors.conf monitors.conf monitors.lua workspaces.conf workspaces.lua)
+
+profile_dir() {
+	case $1 in
+	archane) echo "$HYPR_MINE" ;;
+	end4) echo "$HYPR_END4" ;;
+	*) die "unknown Hyprland config '$1' (expected archane|end4)" ;;
+	esac
 }
 
-# Files we own that end-4 changed between two refs.
-owned_upstream_changes() { # FROM TO
-	local f
-	(cd "$ROOT/hypr/owned" && find . -type f -printf '%P\n') | while read -r f; do
-		if ! git -C "$END4_DIR" diff --quiet "$1" "$2" -- "dots/.config/hypr/$f"; then
-			echo "$f"
+current_profile() {
+	[[ -L $HYPR_LINK ]] || { echo none; return; }
+	local t
+	t=$(readlink -f "$HYPR_LINK")
+	if [[ $t == "$(readlink -f "$HYPR_MINE")" ]]; then echo archane
+	elif [[ $t == "$(readlink -f "$HYPR_END4" 2>/dev/null)" ]]; then echo end4
+	else echo "other:$t"; fi
+}
+
+# A real ~/.config/hypr directory is end-4's config: move it to hypr-end4 once.
+ensure_hypr_link() {
+	if [[ -L $HYPR_LINK ]]; then return; fi
+	if [[ -d $HYPR_LINK ]]; then
+		if [[ -e $HYPR_END4 ]]; then
+			local bak
+			bak="$STATE/backup/hypr-end4-$(date +%Y%m%d-%H%M%S)"
+			mkdir -p "$(dirname "$bak")"
+			warn "Both $HYPR_LINK (real dir) and $HYPR_END4 exist; keeping the real dir as end-4's config, old one → $bak"
+			mv "$HYPR_END4" "$bak"
 		fi
+		info "Moving $HYPR_LINK → $HYPR_END4 (end-4's config)"
+		mv "$HYPR_LINK" "$HYPR_END4"
+	else
+		mkdir -p "$HYPR_END4"
+	fi
+	ln -s "$HYPR_END4" "$HYPR_LINK"
+}
+
+profile_qs_config() { # the qsConfig a profile asks for (custom/variables.lua wins)
+	local dir=$1 f v=""
+	for f in "$dir/hyprland/variables.lua" "$dir/custom/variables.lua"; do
+		[[ -f $f ]] || continue
+		local m
+		m=$(sed -n 's/^[[:space:]]*hl\.env("qsConfig",[[:space:]]*"\([^"]*\)").*/\1/p' "$f" | tail -1)
+		[[ -n $m ]] && v=$m
 	done
+	echo "${v:-ii}"
+}
+
+verify_hypr() { # prints Hyprland's verdict; returns non-zero if the config is rejected
+	command -v Hyprland >/dev/null || return 0
+	local result
+	result=$( { Hyprland --verify-config -c "$HYPR_LINK/hyprland.lua" 2>&1 || true; } | sed -n '/Config parsing result/,$p' | sed '1,2d')
+	if grep -q '^config ok' <<<"$result"; then return 0; fi
+	printf '%s\n' "$result" >&2
+	return 1
+}
+
+# Toggle bind for end-4's config; end-4's installer never overwrites custom/.
+END4_TOGGLE_MARK='-- archane: toggle Hyprland config'
+add_end4_toggle_bind() {
+	local f="$HYPR_END4/custom/keybinds.lua"
+	mkdir -p "$(dirname "$f")"
+	touch "$f"
+	grep -qF "$END4_TOGGLE_MARK" "$f" && return
+	cat >>"$f" <<-'EOF'
+
+	-- archane: toggle Hyprland config (switch back to the archane config)
+	hl.bind("CTRL + SUPER + ALT + F12", hl.dsp.exec_cmd("$HOME/.local/bin/archane hypr toggle"), { description = "Switch to archane Hyprland config" })
+	EOF
+}
+
+restart_session_bits() { # live-apply a switch inside a running Hyprland
+	pgrep -x Hyprland >/dev/null || return 0
+	hyprctl reload >/dev/null 2>&1 || warn "hyprctl reload failed"
+	local qs
+	qs=$(profile_qs_config "$(readlink -f "$HYPR_LINK")")
+	if [[ -d $CONF/quickshell/$qs ]]; then
+		pkill -x qs 2>/dev/null || true
+		pkill -x quickshell 2>/dev/null || true
+		sleep 0.3
+		setsid -f qs -c "$qs" >/dev/null 2>&1 </dev/null
+	else
+		warn "quickshell config '$qs' not found in $CONF/quickshell; leaving the shell running"
+	fi
+	if pgrep -x hypridle >/dev/null; then
+		pkill -x hypridle || true
+		setsid -f hypridle >/dev/null 2>&1 </dev/null
+	fi
+	command -v notify-send >/dev/null && notify-send -a archane "Hyprland config: $(current_profile)" \
+		"Live-switched. Log out and back in for startup apps and plugins." || true
+}
+
+hypr_use() { # hypr_use archane|end4
+	local want=$1 from target
+	target=$(profile_dir "$want")
+	[[ -f $target/hyprland.lua ]] || die "$target/hyprland.lua missing (install end-4 first: archane install)"
+	ensure_hypr_link
+	from=$(readlink -f "$HYPR_LINK")
+	if [[ $from == "$(readlink -f "$target")" ]]; then ok "Already using the $want Hyprland config"; return; fi
+	local f
+	for f in "${RUNTIME_FILES[@]}"; do
+		if [[ -f $from/$f ]]; then install -D -m644 "$from/$f" "$target/$f"; fi
+	done
+	ln -sfn "$target" "$HYPR_LINK"
+	if ! verify_hypr; then
+		ln -sfn "$from" "$HYPR_LINK"
+		die "Hyprland rejected the $want config; still on the previous one."
+	fi
+	ok "Hyprland config → $want ($target)"
+	restart_session_bits
+}
+
+cmd_hypr() {
+	case ${1:-status} in
+	use) hypr_use "${2:?usage: archane hypr use archane|end4}" ;;
+	toggle)
+		case $(current_profile) in
+		archane) hypr_use end4 ;;
+		*) hypr_use archane ;;
+		esac ;;
+	verify) verify_hypr && ok "Hyprland --verify-config: ok ($(current_profile))" ;;
+	status)
+		echo "active   $(current_profile)  ($HYPR_LINK → $(readlink "$HYPR_LINK" 2>/dev/null || echo 'not a symlink'))"
+		echo "archane  $HYPR_MINE  (qs: $(profile_qs_config "$HYPR_MINE"))"
+		echo "end4     $HYPR_END4  (qs: $( [[ -d $HYPR_END4 ]] && profile_qs_config "$HYPR_END4" || echo missing))" ;;
+	*) die "hypr: expected use|toggle|verify|status" ;;
+	esac
+}
+
+# Run end-4's installer with ~/.config/hypr pointing at hypr-end4, so it can
+# never write into (or rsync --delete inside) my tree. Restores the active config after.
+with_end4_hypr() {
+	ensure_hypr_link
+	local prev
+	prev=$(readlink "$HYPR_LINK")
+	ln -sfn "$HYPR_END4" "$HYPR_LINK"
+	local rc=0
+	"$@" || rc=$?
+	if [[ ! -L $HYPR_LINK ]]; then # end-4 replaced the link with a directory
+		warn "end-4's installer replaced $HYPR_LINK; re-linking"
+		rm -rf "$HYPR_END4.archane-tmp"
+		mv "$HYPR_LINK" "$HYPR_END4.archane-tmp"
+		rsync -a "$HYPR_END4.archane-tmp/" "$HYPR_END4/"
+		rm -rf "$HYPR_END4.archane-tmp"
+	fi
+	ln -sfn "$prev" "$HYPR_LINK"
+	return $rc
+}
+
+# ── other dotfiles ──────────────────────────────────────────────────────────
+dots_files() { (cd "$DOTS" && find . \( -type f -o -type l \) -printf '%P\n'); }
+
+dots_install() {
+	[[ -d $DOTS ]] || return 0
+	local bak f n=0
+	bak="$STATE/backup/dots-$(date +%Y%m%d-%H%M%S)"
+	while read -r f; do
+		if [[ -e $HOME/$f ]] && ! cmp -s "$DOTS/$f" "$HOME/$f"; then
+			install -D -m600 "$HOME/$f" "$bak/$f"
+			n=$((n + 1))
+		fi
+	done < <(dots_files)
+	rsync -a "$DOTS/" "$HOME/"
+	ok "Installed dotfiles ($n changed file(s) backed up to ${bak/#$HOME/\~})"
+}
+
+dots_pull() { # copy live edits of tracked dotfiles back into the repo
+	local f n=0
+	while read -r f; do
+		if [[ -f $HOME/$f ]] && ! cmp -s "$DOTS/$f" "$HOME/$f"; then
+			cp -p "$HOME/$f" "$DOTS/$f"
+			echo "     $f"
+			n=$((n + 1))
+		fi
+	done < <(dots_files)
+	ok "Pulled $n file(s) into dots/. Review with: git -C $ROOT diff dots"
+}
+
+cmd_dots() {
+	case ${1:-install} in
+	install) dots_install ;;
+	pull) dots_pull ;;
+	*) die "dots: expected install|pull" ;;
+	esac
 }
 
 # ── sync ────────────────────────────────────────────────────────────────────
@@ -269,13 +415,20 @@ sync_end4() {
 	new=$(git -C "$END4_DIR" rev-parse "$new^{commit}")
 	if [[ $new == "$END4_REF" ]]; then ok "end-4 already at ${END4_REF:0:10}"; return; fi
 	info "end-4: ${END4_REF:0:10} → ${new:0:10} ($(git -C "$END4_DIR" rev-list --count "$END4_REF..$new") commits)"
-	local changed
-	changed=$(owned_upstream_changes "$END4_REF" "$new")
-	if [[ -n $changed ]]; then
-		warn "end-4 changed files that archane owns; merge what you want into hypr/owned/:"
-		while read -r f; do
-			echo "     $f    (git -C $END4_DIR diff ${END4_REF:0:10} ${new:0:10} -- dots/.config/hypr/$f)"
-		done <<<"$changed"
+	local stat
+	stat=$(git -C "$END4_DIR" diff --stat=100 "$END4_REF" "$new" -- dots/.config/hypr | tail -40)
+	if [[ -n $stat ]]; then
+		warn "end-4 changed its Hyprland config. hypr-end4 picks this up on 'archane install --update';"
+		warn "merge anything you want into your own config (hypr/) by hand:"
+		printf '%s\n' "$stat" | sed 's/^/     /'
+	fi
+	local f overlap=()
+	while read -r f; do
+		if ! git -C "$END4_DIR" diff --quiet "$END4_REF" "$new" -- "dots/$f" 2>/dev/null; then overlap+=("$f"); fi
+	done < <(dots_files)
+	if ((${#overlap[@]})); then
+		warn "end-4 also changed dotfiles you override in dots/:"
+		printf '     %s\n' "${overlap[@]}"
 	fi
 	set_lock END4_REF "$new"
 	checkout_end4 "$new"
@@ -293,6 +446,8 @@ cmd_sync() {
 }
 
 # ── install ─────────────────────────────────────────────────────────────────
+run_end4_setup() { (cd "$END4_DIR" && ./setup "$@"); }
+
 cmd_install() {
 	local skip_end4=0 update=0
 	while (($#)); do
@@ -309,21 +464,25 @@ cmd_install() {
 	checkout_end4 "$END4_REF"
 	if ((!skip_end4)); then
 		if ((update)); then
-			info "Updating end-4 files (./setup install-files)"
-			(cd "$END4_DIR" && ./setup install-files)
+			info "Updating end-4's files (step 1/4)"
+			with_end4_hypr run_end4_setup install-files
 		else
-			info "Running end-4 installer (step 1/3). Its prompts are its own."
-			(cd "$END4_DIR" && ./setup install)
+			info "Running end-4's installer (step 1/4). Its prompts are its own."
+			with_end4_hypr run_end4_setup install
 		fi
 	fi
-	info "Building shell (step 2/3)"
+	ensure_hypr_link
+	add_end4_toggle_bind
+	info "Building the archane shell (step 2/4)"
 	fetch_pc
 	cmd_build
-	info "Installing Hyprland layer (step 3/3)"
-	cmd_hypr
+	info "Installing dotfiles (step 3/4)"
+	dots_install
 	mkdir -p "$HOME/.local/bin"
 	ln -sf "$ROOT/bin/archane" "$HOME/.local/bin/archane"
-	ok "Done. 'archane' is linked into ~/.local/bin. Log out and back in (or restart Hyprland) to start the archane shell."
+	info "Switching Hyprland to the archane config (step 4/4)"
+	hypr_use archane
+	ok "Done. 'archane hypr toggle' (or Ctrl+Super+Alt+F12) switches between archane and end-4's Hyprland config."
 }
 
 # ── status ──────────────────────────────────────────────────────────────────
@@ -337,7 +496,8 @@ cmd_status() {
 	fi
 	echo "patches  $(find "$PATCHES" -name '*.patch' | wc -l)"
 	echo "overlay  $(find "$OVERLAY" -type f ! -name .gitkeep | wc -l) file(s)"
-	echo "owned    $(cd "$ROOT/hypr/owned" && find . -type f -printf '%P ')"
+	echo "dots     $(dots_files | wc -l) file(s)"
+	echo "hypr     $(current_profile)"
 	if [[ -f $QS_TARGET/.archane-build ]]; then
 		echo "built    $(grep -E '^(pc|built)=' "$QS_TARGET/.archane-build" | tr '\n' ' ')"
 	else
@@ -352,21 +512,23 @@ cmd_help() {
 	cat <<-EOF
 	archane — your layer on top of end-4/dots-hyprland and end4-pC
 
-	  install [--skip-end4|--update]  run end-4's installer, build the shell, install the hypr layer
+	  install [--skip-end4|--update]  end-4 installer → build shell → dotfiles → switch Hyprland to archane
+	  hypr toggle                     switch Hyprland between archane and end-4's config (Ctrl+Super+Alt+F12)
+	  hypr use archane|end4           switch to a specific config
+	  hypr status|verify              show the active config / run Hyprland --verify-config
+	  dots [install|pull]             copy dots/ into \$HOME, or pull live edits back into dots/
 	  build [--dry-run] [--to DIR]    compose end4-pC + patches + overlay → ~/.config/quickshell/archane
-	  hypr                            install hypr/custom and hypr/owned into ~/.config/hypr
-	  edit                            open an editable end4-pC checkout with your patches as commits
-	  save                            export the work tree's commits back to quickshell/patches/
-	  sync [pc|end4|all] [REF]        move the pins forward, rebase your patches, report conflicts
+	  edit / save                     edit pC files as commits / export them to quickshell/patches/
+	  sync [pc|end4|all] [REF]        move upstream pins forward (pc: rebases your patches)
 	  sync --continue                 finish a pc sync after resolving conflicts
-	  status                          show pins, patch/overlay counts and build state
+	  status                          pins, patches, overlay, dotfiles, active Hyprland config
 	EOF
 }
 
 cmd=${1:-help}
 shift || true
 case $cmd in
-install | build | hypr | edit | save | sync | status | help) "cmd_$cmd" "$@" ;;
+install | build | hypr | dots | edit | save | sync | status | help) "cmd_$cmd" "$@" ;;
 -h | --help) cmd_help ;;
 *) die "unknown command: $cmd (see: archane help)" ;;
 esac

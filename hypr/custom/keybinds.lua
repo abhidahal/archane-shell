@@ -11,7 +11,7 @@
 -- which the Quickshell cheatsheet reads to render the header icon. Icon names
 -- come from https://fonts.google.com/icons.
 
-local hyprScripts = "$HOME/.config/hypr/custom/scripts"
+local hyprScripts = "$HOME/.config/hypr/hyprland/scripts"
 
 -- ═══════════════════════════════════════════════════════════════════════════
 -- User
@@ -22,7 +22,7 @@ hl.cheat.section("User", "person")
 hl.cheat.bind(
 	"CTRL + SUPER + Slash",
 	hl.dsp.exec_cmd(
-		"tmux has-session -t Base 2>/dev/null && tmux new-window -t Base nvim ~/.config/illogical-impulse/config.json || tmux new-session -d -s Base nvim ~/.config/illogical-impulse/config.json"
+		"tmux has-session -t Base 2>/dev/null && tmux new-window -t Base nvim ~/.config/archane-config/config.json || tmux new-session -d -s Base nvim ~/.config/archane-config/config.json"
 	),
 	"Edit shell config"
 )
@@ -71,6 +71,9 @@ hl.cheat.bind("CTRL + SUPER + Semicolon", hl.dsp.exec_cmd(hyprScripts .. "/snipp
 
 -- Quake-style dropdown kitty. First press launches it; subsequent presses toggle visibility.
 hl.cheat.bind("SUPER + SHIFT +  RETURN", hl.dsp.exec_cmd(hyprScripts .. "/dropdown-terminal.sh"), "Dropdown terminal")
+
+-- Switch the whole Hyprland config between archane (this) and end-4's.
+hl.cheat.bind("CTRL + SUPER + ALT + F12", hl.dsp.exec_cmd("$HOME/.local/bin/archane hypr toggle"), "Switch to end-4 Hyprland config")
 
 -- Flush the cheat manifest after custom sections are added.
 hl.cheat.flush()

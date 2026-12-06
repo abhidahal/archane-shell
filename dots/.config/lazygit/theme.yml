@@ -1,0 +1,31 @@
+gui:
+  authorColors: { "abhidahal": "#bcc8d3" }
+  branchColorPatterns:
+    "^main": "#bcc8d3"
+  theme:
+    activeBorderColor:
+      - "#b6c9d8"
+      - "bold"
+    inactiveBorderColor:
+      - "#c7c6c7"
+    searchingActiveBorderColor:
+      - "#b6c9d8"
+      - "bold"
+    optionsTextColor:
+      - "#bcc8d3"
+    selectedLineBgColor:
+      - "#292a2b"
+    inactiveViewSelectedLineBgColor:
+      - "bold"
+    cherryPickedCommitFgColor:
+      - "#d2e5f5"
+    cherryPickedCommitBgColor:
+      - "#374955"
+    markedBaseCommitFgColor:
+      - "#dde3ea"
+    markedBaseCommitBgColor:
+      - "#41484d"
+    unstagedChangesColor:
+      - "#ffb4ab"
+    defaultFgColor:
+      - "#e4e2e3"

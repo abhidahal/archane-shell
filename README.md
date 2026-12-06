@@ -13,14 +13,30 @@ The installer runs end-4's own `./setup install`, composes the shell into
 
 ## How the layers stack
 
-| Layer | Comes from | Where my changes live |
+| Layer | Comes from | Notes |
 |---|---|---|
-| Packages, Hyprland defaults, `ii` shell | end-4 (`~/.cache/archane/dots-hyprland`) | untouched |
+| Packages, `ii` shell, end-4's Hyprland config | end-4 (`~/.cache/archane/dots-hyprland`) | its Hyprland config lives in `~/.config/hypr-end4` |
+| My Hyprland config | `hypr/` (complete tree, none of end-4's defaults loaded) | `~/.config/hypr` → symlink to this dir |
 | Shell base | end4-pC at `PC_REF` | — |
-| Edits to pC/end-4 QML files | `quickshell/patches/*.patch` | applied with `git am --3way` |
+| Edits to pC files | `quickshell/patches/*.patch` | applied with `git am --3way` |
 | New QML files / scripts / assets | `quickshell/overlay/` | copied over the result |
-| Hyprland additions | `hypr/custom/` → `~/.config/hypr/custom/` | end-4's official override hook |
-| Hyprland files I fully own | `hypr/owned/` (keybinds, general, rules, hypridle, hyprlock) | replace end-4's copy |
+| My other dotfiles | `dots/` (only files that differ from end-4) | copied into `$HOME` after end-4 installs |
+
+### Switching Hyprland configs
+
+```bash
+archane hypr toggle          # or Ctrl+Super+Alt+F12 in either config
+archane hypr use end4        # end-4's config + its qsConfig (ii)
+archane hypr use archane     # my config + qsConfig "archane"
+```
+
+`~/.config/hypr` is a symlink, so Hyprland, hypridle, hyprlock, matugen and quickshell keep using
+the usual path. A switch re-points it, carries the generated files (`colors.lua`, hyprlock colours,
+monitors/workspaces) across, runs `Hyprland --verify-config` (refusing the switch on errors), then
+reloads Hyprland and restarts quickshell/hypridle. Startup execs and plugins apply on the next login.
+
+Because `~/.config/hypr` points straight at `hypr/` here, editing the live config edits the repo.
+end-4's installer always runs with the link pointing at `hypr-end4`, so it can't touch `hypr/`.
 
 `~/.config/quickshell/archane` is **generated**. Never edit it; edit the patches or the overlay.
 
@@ -34,7 +50,7 @@ archane edit                 # editable pC checkout at .work/end4-pC, my patches
 git -C .work/end4-pC commit -am "bar: notch hover"   # one commit = one patch
 archane save                 # commits → quickshell/patches/
 archane build                # compose + install the shell; then Ctrl+Super+R
-archane hypr                 # install hypr layer (verify-config first, auto-rollback on errors)
+archane dots pull            # copy live edits of tracked dotfiles back into dots/
 
 archane sync pc              # move pC pin to latest, rebase my patches; stops on conflicts
 archane sync --continue      # after resolving a conflict in .work/end4-pC
@@ -45,9 +61,6 @@ archane status
 
 The in-shell "update dots" button (pC's `DotsUpdater`) is patched to run `archane sync pc && archane build`.
 
-## Hyprland notes
+## Secrets
 
-- `custom/env.lua` loads first and pulls in `custom/archane/cheat.lua` (the `hl.cheat.*` bind DSL).
-- `custom/variables.lua` sets `qsConfig = archane`.
-- My scripts live in `custom/scripts/` (end-4 never touches `custom/`); keybinds use
-  `hyprScripts` for mine and `upstreamScripts` for end-4's.
+Never commit tokens. `~/.config/zsh/secrets.zsh` (untracked, mode 600) is sourced by `.zshrc`.
