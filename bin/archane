@@ -183,13 +183,29 @@ cmd_hypr() {
 	# Back up everything we're about to overwrite, once per run.
 	mkdir -p "$bak"
 	(cd "$ROOT/hypr/custom" && find . -type f) | while read -r f; do
-		[[ -f $HYPR_TARGET/custom/$f ]] && install -D -m644 "$HYPR_TARGET/custom/$f" "$bak/custom/$f"
+		if [[ -f $HYPR_TARGET/custom/$f ]]; then install -D -m644 "$HYPR_TARGET/custom/$f" "$bak/custom/$f"; fi
 	done
 	(cd "$ROOT/hypr/owned" && find . -type f) | while read -r f; do
-		[[ -f $HYPR_TARGET/$f ]] && install -D -m644 "$HYPR_TARGET/$f" "$bak/$f"
+		if [[ -f $HYPR_TARGET/$f ]]; then install -D -m644 "$HYPR_TARGET/$f" "$bak/$f"; fi
 	done
 	rsync -a "$ROOT/hypr/custom/" "$HYPR_TARGET/custom/"
 	rsync -a "$ROOT/hypr/owned/" "$HYPR_TARGET/"
+	# Refuse to leave a config Hyprland can't parse: verify, roll back on failure.
+	if command -v Hyprland >/dev/null; then
+		local result
+		result=$( { Hyprland --verify-config -c "$HYPR_TARGET/hyprland.lua" 2>&1 || true; } | sed -n '/Config parsing result/,$p')
+		if ! grep -q '^config ok' <<<"$result"; then
+			printf '%s\n' "$result" >&2
+			local f
+			{ (cd "$ROOT/hypr/custom" && find . -type f -printf 'custom/%P\n'); (cd "$ROOT/hypr/owned" && find . -type f -printf '%P\n'); } |
+				while read -r f; do
+					if [[ -f $bak/$f ]]; then cp "$bak/$f" "$HYPR_TARGET/$f"; else rm -f "$HYPR_TARGET/$f"; fi
+				done
+			find "$HYPR_TARGET/custom" -mindepth 1 -type d -empty -delete
+			die "Hyprland rejected the config; rolled back to the previous files."
+		fi
+		ok "Hyprland --verify-config: ok"
+	fi
 	# Remember which end-4 version each owned file replaced, for `archane sync`.
 	(cd "$ROOT/hypr/owned" && find . -type f -printf '%P\n') >"$STATE/owned-files"
 	echo "$END4_REF" >"$STATE/owned-against"
@@ -217,7 +233,7 @@ sync_pc() {
 	new=$(git -C "$PC_MIRROR" rev-parse "$new^{commit}")
 	if [[ $new == "$PC_REF" ]]; then ok "end4-pC already at ${PC_REF:0:10}"; return; fi
 	info "end4-pC: ${PC_REF:0:10} → ${new:0:10} ($(git -C "$PC_MIRROR" rev-list --count "$PC_REF..$new") commits)"
-	git -C "$PC_MIRROR" log --oneline --no-decorate "$PC_REF..$new" | head -30 | sed 's/^/     /'
+	{ git -C "$PC_MIRROR" log --oneline --no-decorate "$PC_REF..$new" || true; } | head -30 | sed 's/^/     /' || true
 	prepare_work
 	work_is_clean || die "Work tree is dirty. Commit and 'archane save' first."
 	git_ -C "$WORK" fetch --quiet origin

@@ -1,0 +1,19 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: razorchained <shresthaanish986@gmail.com>
+Date: Mon, 7 Dec 2026 01:17:19 +0545
+Subject: [PATCH 2/2] session: lock IPC targets the archane config
+
+
+diff --git a/modules/common/functions/Session.qml b/modules/common/functions/Session.qml
+index c200e656..80915ac7 100644
+--- a/modules/common/functions/Session.qml
++++ b/modules/common/functions/Session.qml
+@@ -18,7 +18,7 @@ Singleton {
+ 
+     function lock() {
+         if (WM.compositor === "niri") {
+-            Quickshell.execDetached(["qs", "-c", "end4-pC", "ipc", "call", "lock", "activate"]);
++            Quickshell.execDetached(["qs", "-c", "archane", "ipc", "call", "lock", "activate"]);
+         } else {
+             Quickshell.execDetached(["loginctl", "lock-session"]);
+         }
