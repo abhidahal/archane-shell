@@ -55,18 +55,22 @@ items = [{"label": l, "value": v} for l, v in zip(labels, values)]
 json.dump({"prompt": prompt, "items": items, "fifo": fifo}, sys.stdout)
 ' "$PROMPT" "$fifo" "$labels_file" "$values_file" > "$req"
 
-    # Fire the picker (returns immediately; the panel is async).
-    qs -c archane ipc call picker open "$req" >/dev/null 2>&1 || true
-
-    # Block until QML writes our answer (or an empty line on cancel).
-    # Timeout after 5 min so a stuck script doesn't hang forever.
-    if pick="$(timeout 300 cat "$fifo" 2>/dev/null)"; then
-        pick="${pick%$'\n'}"
-        [[ -z "$pick" ]] && exit 1
-        printf '%s\n' "$pick"
-        exit 0
-    else
-        exit 1
+    # Fire the picker (returns immediately; the panel is async). If the shell
+    # has no picker handler (e.g. a shell without the notch picker), fall
+    # through to fuzzel instead of blocking on a fifo nobody will write.
+    # `qs ipc call` exits 0 even for a missing target, so check its output.
+    ipc_out="$(qs -c archane ipc call picker open "$req" 2>&1)" || ipc_out="unreachable"
+    if [[ "$ipc_out" != *"not found"* && "$ipc_out" != "unreachable" ]]; then
+        # Block until QML writes our answer (or an empty line on cancel).
+        # Timeout after 5 min so a stuck script doesn't hang forever.
+        if pick="$(timeout 300 cat "$fifo" 2>/dev/null)"; then
+            pick="${pick%$'\n'}"
+            [[ -z "$pick" ]] && exit 1
+            printf '%s\n' "$pick"
+            exit 0
+        else
+            exit 1
+        fi
     fi
 fi
 

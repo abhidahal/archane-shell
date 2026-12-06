@@ -1,0 +1,65 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: razorchained <shresthaanish986@gmail.com>
+Date: Mon, 7 Dec 2026 01:43:18 +0545
+Subject: [PATCH 4/8] pins: pin board panel, state, storage path and config
+
+
+diff --git a/GlobalStates.qml b/GlobalStates.qml
+index bc5fed67..8450b167 100644
+--- a/GlobalStates.qml
++++ b/GlobalStates.qml
+@@ -69,6 +69,7 @@ Singleton {
+         return root.frameHover[`${screenName}:${side}`] ?? false;
+     }
+     property bool diSessionOpen: false
++    property bool pinBoardOpen: false // archane: pin board
+     property bool startupLockPending: true
+ 
+     Timer {
+diff --git a/modules/common/Config.qml b/modules/common/Config.qml
+index 22295275..1c64913d 100644
+--- a/modules/common/Config.qml
++++ b/modules/common/Config.qml
+@@ -1010,6 +1010,11 @@ Singleton {
+                 property string wallhavenTopRange: "1y"
+             }
+ 
++            // archane: pin board
++            property JsonObject pinBoard: JsonObject {
++                property bool useSystemFileDialog: false
++            }
++
+             property JsonObject windows: JsonObject {
+                 property bool showTitlebar: true // Client-side decoration for shell apps
+                 property bool centerTitle: true
+diff --git a/modules/common/Directories.qml b/modules/common/Directories.qml
+index 24fae665..f65c0006 100644
+--- a/modules/common/Directories.qml
++++ b/modules/common/Directories.qml
+@@ -30,6 +30,8 @@ Singleton {
+     property string booruDownloads: FileUtils.trimFileProtocol(Directories.pictures  + "/homework")
+     property string booruDownloadsNsfw: FileUtils.trimFileProtocol(Directories.pictures + "/homework/🌶️")
+     property string latexOutput: FileUtils.trimFileProtocol(`${Directories.cache}/media/latex`)
++    // archane: pin board storage
++    property string pinBoardPath: FileUtils.trimFileProtocol(`${Directories.state}/user/pins.json`)
+     property string shellConfig: FileUtils.trimFileProtocol(`${Directories.config}/illogical-impulse`)
+     property string shellConfigName: "config.json"
+     property string shellConfigPath: `${Directories.shellConfig}/${Directories.shellConfigName}`
+diff --git a/panelFamilies/IllogicalImpulseFamily.qml b/panelFamilies/IllogicalImpulseFamily.qml
+index 540bd406..7d4e5b7a 100644
+--- a/panelFamilies/IllogicalImpulseFamily.qml
++++ b/panelFamilies/IllogicalImpulseFamily.qml
+@@ -27,6 +27,7 @@ import qs.modules.ii.wallpaperSelector
+ import qs.modules.ii.desktopMenu
+ import qs.modules.ii.dropover
+ import qs.modules.ii.frame
++import qs.modules.ii.pinBoard // archane
+ 
+ Scope {
+     PanelLoader { extraCondition: !Config.options.bar.vertical; component: Bar {} }
+@@ -54,4 +55,5 @@ Scope {
+     PanelLoader { extraCondition: GlobalStates.dropShelfOpen; component: DropShelfPanel {} }
+     PanelLoader { component: NiriBackdrop {} }
+     PanelLoader { component: ScreenFrame {} }
++    PanelLoader { component: PinBoard {} } // archane
+ }

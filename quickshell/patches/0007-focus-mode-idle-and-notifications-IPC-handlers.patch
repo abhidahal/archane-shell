@@ -1,0 +1,49 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: razorchained <shresthaanish986@gmail.com>
+Date: Mon, 7 Dec 2026 01:45:21 +0545
+Subject: [PATCH 7/8] focus mode: idle and notifications IPC handlers
+
+
+diff --git a/services/Idle.qml b/services/Idle.qml
+index ecf84039..51e47b4b 100644
+--- a/services/Idle.qml
++++ b/services/Idle.qml
+@@ -2,6 +2,7 @@ pragma Singleton
+ import qs.modules.common
+ import QtQuick
+ import Quickshell
++import Quickshell.Io
+ import Quickshell.Wayland
+ 
+ /**
+@@ -48,4 +49,12 @@ Singleton {
+             }
+         }
+     }
++
++    // archane: used by focus-mode.sh (`qs ipc call idle on|off`)
++    IpcHandler {
++        target: "idle"
++        function toggle(): void { root.toggleInhibit() }
++        function on(): void { root.toggleInhibit(true) }
++        function off(): void { root.toggleInhibit(false) }
++    }
+ }
+\ No newline at end of file
+diff --git a/services/Notifications.qml b/services/Notifications.qml
+index 63e30817..d54aef2d 100644
+--- a/services/Notifications.qml
++++ b/services/Notifications.qml
+@@ -319,4 +319,12 @@ Singleton {
+             }
+         }
+     }
++
++    // archane: used by focus-mode.sh (`qs ipc call notifications silenceOn|silenceOff`)
++    IpcHandler {
++        target: "notifications"
++        function toggleSilent(): bool { root.silent = !root.silent; return root.silent; }
++        function silenceOn(): void { root.silent = true; }
++        function silenceOff(): void { root.silent = false; }
++    }
+ }

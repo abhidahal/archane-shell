@@ -23,7 +23,7 @@ if [[ ! -r "$SNIP" ]]; then
     cat > "$SNIP" <<'EOF'
 {
   "snippets": [
-    { "name": "email",       "body": "cressilorenzo@gmail.com" },
+    { "name": "email",       "body": "you@example.com" },
     { "name": "console.log", "body": "console.log({{cursor}})" },
     { "name": "iso date",    "body": "{{date}}" },
     { "name": "typescript fn",

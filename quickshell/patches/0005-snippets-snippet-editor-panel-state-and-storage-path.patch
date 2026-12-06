@@ -1,0 +1,49 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: razorchained <shresthaanish986@gmail.com>
+Date: Mon, 7 Dec 2026 01:43:18 +0545
+Subject: [PATCH 5/8] snippets: snippet editor panel, state and storage path
+
+
+diff --git a/GlobalStates.qml b/GlobalStates.qml
+index 8450b167..72dba150 100644
+--- a/GlobalStates.qml
++++ b/GlobalStates.qml
+@@ -70,6 +70,7 @@ Singleton {
+     }
+     property bool diSessionOpen: false
+     property bool pinBoardOpen: false // archane: pin board
++    property bool snippetEditorOpen: false // archane: snippets
+     property bool startupLockPending: true
+ 
+     Timer {
+diff --git a/modules/common/Directories.qml b/modules/common/Directories.qml
+index f65c0006..680e0500 100644
+--- a/modules/common/Directories.qml
++++ b/modules/common/Directories.qml
+@@ -32,6 +32,8 @@ Singleton {
+     property string latexOutput: FileUtils.trimFileProtocol(`${Directories.cache}/media/latex`)
+     // archane: pin board storage
+     property string pinBoardPath: FileUtils.trimFileProtocol(`${Directories.state}/user/pins.json`)
++    // archane: snippet expander storage (also read by hypr scripts/snippet-expander.sh)
++    property string snippetsPath: FileUtils.trimFileProtocol(`${Directories.state}/user/snippets.json`)
+     property string shellConfig: FileUtils.trimFileProtocol(`${Directories.config}/illogical-impulse`)
+     property string shellConfigName: "config.json"
+     property string shellConfigPath: `${Directories.shellConfig}/${Directories.shellConfigName}`
+diff --git a/panelFamilies/IllogicalImpulseFamily.qml b/panelFamilies/IllogicalImpulseFamily.qml
+index 7d4e5b7a..c136fd2a 100644
+--- a/panelFamilies/IllogicalImpulseFamily.qml
++++ b/panelFamilies/IllogicalImpulseFamily.qml
+@@ -28,6 +28,7 @@ import qs.modules.ii.desktopMenu
+ import qs.modules.ii.dropover
+ import qs.modules.ii.frame
+ import qs.modules.ii.pinBoard // archane
++import qs.modules.ii.picker // archane
+ 
+ Scope {
+     PanelLoader { extraCondition: !Config.options.bar.vertical; component: Bar {} }
+@@ -56,4 +57,5 @@ Scope {
+     PanelLoader { component: NiriBackdrop {} }
+     PanelLoader { component: ScreenFrame {} }
+     PanelLoader { component: PinBoard {} } // archane
++    PanelLoader { component: SnippetEditor {} } // archane
+ }

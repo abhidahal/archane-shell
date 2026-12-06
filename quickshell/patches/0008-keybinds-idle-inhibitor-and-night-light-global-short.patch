@@ -1,0 +1,47 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: razorchained <shresthaanish986@gmail.com>
+Date: Mon, 7 Dec 2026 01:46:00 +0545
+Subject: [PATCH 8/8] keybinds: idle inhibitor and night light global shortcuts
+
+
+diff --git a/services/Hyprsunset.qml b/services/Hyprsunset.qml
+index e5d9f819..32e9b0fa 100644
+--- a/services/Hyprsunset.qml
++++ b/services/Hyprsunset.qml
+@@ -200,4 +200,11 @@ Singleton {
+             }
+         }
+     }
++
++    // archane keybind → quickshell:nightLightToggle
++    GlobalShortcut {
++        name: "nightLightToggle"
++        description: "Toggles night light (color temperature)"
++        onPressed: root.toggleTemperature()
++    }
+ }
+diff --git a/services/Idle.qml b/services/Idle.qml
+index 51e47b4b..fcd5a20d 100644
+--- a/services/Idle.qml
++++ b/services/Idle.qml
+@@ -2,6 +2,7 @@ pragma Singleton
+ import qs.modules.common
+ import QtQuick
+ import Quickshell
++import Quickshell.Hyprland
+ import Quickshell.Io
+ import Quickshell.Wayland
+ 
+@@ -57,4 +58,11 @@ Singleton {
+         function on(): void { root.toggleInhibit(true) }
+         function off(): void { root.toggleInhibit(false) }
+     }
++
++    // archane keybind → quickshell:idleInhibitorToggle
++    GlobalShortcut {
++        name: "idleInhibitorToggle"
++        description: "Toggles idle inhibitor"
++        onPressed: root.toggleInhibit()
++    }
+ }
+\ No newline at end of file
