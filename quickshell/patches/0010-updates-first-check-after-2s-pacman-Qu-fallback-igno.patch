@@ -1,0 +1,44 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: razorchained <shresthaanish986@gmail.com>
+Date: Mon, 7 Dec 2026 02:10:54 +0545
+Subject: [PATCH 10/12] updates: first check after 2s, pacman -Qu fallback,
+ ignore unparsable output
+
+
+diff --git a/services/Updates.qml b/services/Updates.qml
+index 9ff3754e..cd3ac7b2 100644
+--- a/services/Updates.qml
++++ b/services/Updates.qml
+@@ -39,7 +39,7 @@ Singleton {
+     Process {
+         id: checkAvailabilityProc
+         running: Config.ready && Config.options.updates.enableCheck
+-        command: ["which", "checkupdates"]
++        command: ["bash", "-c", "command -v checkupdates >/dev/null 2>&1 || command -v pacman >/dev/null 2>&1"]
+         onExited: (exitCode, exitStatus) => {
+             root.available = (exitCode === 0);
+             firstCheckTimer.start();
+@@ -48,16 +48,20 @@ Singleton {
+ 
+     Timer {
+         id: firstCheckTimer
+-        interval: 60 * 1000
++        interval: 2000
+         onTriggered: root.refresh()
+     }
+ 
+     Process {
+         id: checkUpdatesProc
+-        command: ["bash", "-c", "pacman=$(checkupdates 2>/dev/null | wc -l); aur=$(yay -Qua 2>/dev/null | wc -l || paru -Qua 2>/dev/null | wc -l || echo 0); echo $((pacman + aur))"]
++        command: ["bash", "-c", "if command -v checkupdates >/dev/null 2>&1; then repo=$(checkupdates 2>/dev/null | wc -l); else repo=$(pacman -Qu 2>/dev/null | wc -l); fi; if command -v yay >/dev/null 2>&1; then aur=$(timeout 15 yay -Qua 2>/dev/null | wc -l); elif command -v paru >/dev/null 2>&1; then aur=$(timeout 15 paru -Qua 2>/dev/null | wc -l); else aur=0; fi; echo $((repo + aur))"]
+         stdout: StdioCollector {
+             onStreamFinished: {
+-                root.count = parseInt(text.trim())
++                const value = parseInt(text.trim())
++                if (!isNaN(value)) {
++                    root.count = value
++                    print("[Updates] Found " + value + " updates")
++                }
+             }
+         }
+     }

@@ -1,0 +1,125 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: razorchained <shresthaanish986@gmail.com>
+Date: Mon, 7 Dec 2026 02:11:09 +0545
+Subject: [PATCH 11/12] bar: widget visibility (Bluetooth only when connected,
+ updates only when available)
+
+
+diff --git a/modules/common/Config.qml b/modules/common/Config.qml
+index 1c64913d..63b182f6 100644
+--- a/modules/common/Config.qml
++++ b/modules/common/Config.qml
+@@ -546,6 +546,12 @@ Singleton {
+                     property int updateInterval: 60
+                 }
+ 
++                // archane: Settings > Bar > Widget visibility
++                property JsonObject widgetVisibility: JsonObject {
++                    property bool bluetoothConnectedOnly: true
++                    property bool updatesAvailableOnly: true
++                }
++
+                 property JsonObject dynamicIsland: JsonObject {
+                     property string visualizerStyle: "dots" // "dots", "wave", "none"
+                     property bool showMediaControls: false
+diff --git a/modules/ii/bar/BarContent.qml b/modules/ii/bar/BarContent.qml
+index 86431c0a..21a2eaf5 100644
+--- a/modules/ii/bar/BarContent.qml
++++ b/modules/ii/bar/BarContent.qml
+@@ -31,9 +31,18 @@ Item {
+ 
+     readonly property bool trayHasItems: SystemTray.items.values.length > 0
+ 
++    // archane: hide bar widgets that have nothing to show (Settings > Bar > Widget visibility)
++    function shouldShowWidget(name) {
++        if (name === "sysTray") return trayHasItems
++        if (name === "bluetooth") return BluetoothStatus.available
++            && (!Config.options.bar.widgetVisibility.bluetoothConnectedOnly || BluetoothStatus.connected)
++        if (name === "updatesCount") return Updates.available
++            && (!Config.options.bar.widgetVisibility.updatesAvailableOnly || Updates.count > 0)
++        return true
++    }
++
+     function filterLayout(layout) {
+-        if (trayHasItems) return layout
+-        return layout.filter(name => name !== "sysTray")
++        return layout.filter(name => shouldShowWidget(name))
+     }
+ 
+     readonly property var effectiveLeftLayout:   filterLayout(Config.options.bar.layouts.leftLayout)
+@@ -355,7 +364,7 @@ Item {
+                 anchors.right: absoluteCenter.left
+                 anchors.rightMargin: 8
+                 anchors.verticalCenter: absoluteCenter.verticalCenter
+-                active: Config.options.bar.dynamicIsland.leftWidget !== "none" && GlobalStates.dynamicIslandEnabled
++                active: root.shouldShowWidget(Config.options.bar.dynamicIsland.leftWidget) && Config.options.bar.dynamicIsland.leftWidget !== "none" && GlobalStates.dynamicIslandEnabled
+                 source: active ? root.getWidgetUrl(Config.options.bar.dynamicIsland.leftWidget) : ""
+             }
+ 
+@@ -365,7 +374,7 @@ Item {
+                 anchors.left: absoluteCenter.right
+                 anchors.leftMargin: 8
+                 anchors.verticalCenter: absoluteCenter.verticalCenter
+-                active: Config.options.bar.dynamicIsland.rightWidget !== "none" && GlobalStates.dynamicIslandEnabled
++                active: root.shouldShowWidget(Config.options.bar.dynamicIsland.rightWidget) && Config.options.bar.dynamicIsland.rightWidget !== "none" && GlobalStates.dynamicIslandEnabled
+                 source: active ? root.getWidgetUrl(Config.options.bar.dynamicIsland.rightWidget) : ""
+             }
+ 
+diff --git a/modules/ii/settings/pages/BarConfig.qml b/modules/ii/settings/pages/BarConfig.qml
+index 0df25c9d..8c6bf101 100644
+--- a/modules/ii/settings/pages/BarConfig.qml
++++ b/modules/ii/settings/pages/BarConfig.qml
+@@ -228,6 +228,28 @@ ContentPage {
+             }
+         }
+ 
++        // archane
++        ContentSection {
++            icon: "visibility"
++            shape: MaterialShape.Shape.Cookie4Sided
++            title: Translation.tr("Widget visibility")
++
++            GroupedList {
++                ConfigSwitch {
++                    buttonIcon: "bluetooth_connected"
++                    text: Translation.tr("Bluetooth: only when a device is connected")
++                    checked: Config.options.bar.widgetVisibility.bluetoothConnectedOnly
++                    onCheckedChanged: Config.options.bar.widgetVisibility.bluetoothConnectedOnly = checked
++                }
++                ConfigSwitch {
++                    buttonIcon: "deployed_code_update"
++                    text: Translation.tr("Updates: only when available")
++                    checked: Config.options.bar.widgetVisibility.updatesAvailableOnly
++                    onCheckedChanged: Config.options.bar.widgetVisibility.updatesAvailableOnly = checked
++                }
++            }
++        }
++
+         ContentSection {
+             icon: "pivot_table_chart"
+             shape: MaterialShape.Shape.Gem
+diff --git a/modules/ii/verticalBar/VerticalBarContent.qml b/modules/ii/verticalBar/VerticalBarContent.qml
+index d8ad7fb5..17fdd1d0 100644
+--- a/modules/ii/verticalBar/VerticalBarContent.qml
++++ b/modules/ii/verticalBar/VerticalBarContent.qml
+@@ -29,9 +29,18 @@ Item {
+     readonly property bool trayHasItems: SystemTray.items.values.length > 0
+     readonly property bool isPanel: Config.options.bar.cornerStyle === 5
+ 
++    // archane: hide bar widgets that have nothing to show (Settings > Bar > Widget visibility)
++    function shouldShowWidget(name) {
++        if (name === "sysTray") return trayHasItems
++        if (name === "bluetooth") return BluetoothStatus.available
++            && (!Config.options.bar.widgetVisibility.bluetoothConnectedOnly || BluetoothStatus.connected)
++        if (name === "updatesCount") return Updates.available
++            && (!Config.options.bar.widgetVisibility.updatesAvailableOnly || Updates.count > 0)
++        return true
++    }
++
+     function filterLayout(layout) {
+-        if (trayHasItems) return layout
+-        return layout.filter(name => name !== "sysTray")
++        return layout.filter(name => shouldShowWidget(name))
+     }
+ 
+     readonly property var effectiveLeftLayout:   filterLayout(Config.options.bar.layouts.leftLayout)
