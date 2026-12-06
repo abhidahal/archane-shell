@@ -51,6 +51,7 @@ git -C .work/end4-pC commit -am "bar: notch hover"   # one commit = one patch
 archane save                 # commits → quickshell/patches/
 archane build                # compose + install the shell; then Ctrl+Super+R
 archane dots pull            # copy live edits of tracked dotfiles back into dots/
+archane zsh                  # oh-my-zsh + plugins (256color, autosuggestions, syntax-highlighting), login shell
 
 archane sync pc              # move pC pin to latest, rebase my patches; stops on conflicts
 archane sync --continue      # after resolving a conflict in .work/end4-pC

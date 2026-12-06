@@ -371,6 +371,56 @@ cmd_dots() {
 	esac
 }
 
+# ── zsh ─────────────────────────────────────────────────────────────────────
+# My zsh config (dots/.config/zsh) expects oh-my-zsh in ~/.oh-my-zsh with these
+# extra plugins (see conf.d/archane/terminal.zsh), and starship for the prompt.
+ZSH_PLUGINS=(
+	https://github.com/chrissicool/zsh-256color
+	https://github.com/zsh-users/zsh-autosuggestions
+	https://github.com/zsh-users/zsh-syntax-highlighting
+)
+ZSH_PACKAGES=(zsh starship zoxide atuin fzf eza bat duf yazi fd ripgrep nvm)
+
+cmd_zsh() {
+	command -v zsh >/dev/null || die "zsh is not installed: sudo pacman -S zsh"
+	local omz="$HOME/.oh-my-zsh"
+	if [[ -f $omz/oh-my-zsh.sh ]]; then
+		info "Updating oh-my-zsh"
+		git_ -C "$omz" pull --quiet --ff-only || warn "oh-my-zsh update failed (continuing)"
+	else
+		info "Installing oh-my-zsh → ~/.oh-my-zsh"
+		git_ clone --quiet --depth 1 https://github.com/ohmyzsh/ohmyzsh.git "$omz"
+	fi
+	local url name
+	for url in "${ZSH_PLUGINS[@]}"; do
+		name=${url##*/}
+		if [[ -d $omz/custom/plugins/$name/.git ]]; then
+			git_ -C "$omz/custom/plugins/$name" pull --quiet --ff-only || warn "update failed: $name"
+		else
+			info "Installing zsh plugin $name"
+			git_ clone --quiet --depth 1 "$url" "$omz/custom/plugins/$name"
+		fi
+	done
+	local pkg missing=()
+	for pkg in "${ZSH_PACKAGES[@]}"; do
+		pacman -Qq "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
+	done
+	if ((${#missing[@]})); then
+		warn "Packages your zsh config uses but aren't installed: sudo pacman -S --needed ${missing[*]}"
+	fi
+	local login
+	login=$(getent passwd "$USER" | cut -d: -f7)
+	if [[ ${login##*/} != zsh ]]; then
+		if [[ -t 0 ]]; then
+			info "Setting zsh as your login shell (asks for your password)"
+			chsh -s "$(command -v zsh)" || warn "chsh failed; run: chsh -s $(command -v zsh)"
+		else
+			warn "Login shell is $login. Run: chsh -s $(command -v zsh)   (then log out and back in)"
+		fi
+	fi
+	ok "zsh ready (oh-my-zsh + ${#ZSH_PLUGINS[@]} plugins). Open a new terminal."
+}
+
 # ── sync ────────────────────────────────────────────────────────────────────
 sync_pc() {
 	local new=${1:-}
@@ -478,6 +528,7 @@ cmd_install() {
 	cmd_build
 	info "Installing dotfiles (step 3/4)"
 	dots_install
+	cmd_zsh
 	mkdir -p "$HOME/.local/bin"
 	ln -sf "$ROOT/bin/archane" "$HOME/.local/bin/archane"
 	info "Switching Hyprland to the archane config (step 4/4)"
@@ -517,6 +568,7 @@ cmd_help() {
 	  hypr use archane|end4           switch to a specific config
 	  hypr status|verify              show the active config / run Hyprland --verify-config
 	  dots [install|pull]             copy dots/ into \$HOME, or pull live edits back into dots/
+	  zsh                             install/update oh-my-zsh + plugins, set zsh as login shell
 	  build [--dry-run] [--to DIR]    compose end4-pC + patches + overlay → ~/.config/quickshell/archane
 	  edit / save                     edit pC files as commits / export them to quickshell/patches/
 	  sync [pc|end4|all] [REF]        move upstream pins forward (pc: rebases your patches)
@@ -528,7 +580,7 @@ cmd_help() {
 cmd=${1:-help}
 shift || true
 case $cmd in
-install | build | hypr | dots | edit | save | sync | status | help) "cmd_$cmd" "$@" ;;
+install | build | hypr | dots | zsh | edit | save | sync | status | help) "cmd_$cmd" "$@" ;;
 -h | --help) cmd_help ;;
 *) die "unknown command: $cmd (see: archane help)" ;;
 esac

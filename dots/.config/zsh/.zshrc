@@ -45,18 +45,15 @@ export PAGER="less"
 export XDG_CONFIG_HOME="$HOME/.config"
 export BROWSER="zen-browser"
 
-eval "$(zoxide init zsh)"
-eval "$(atuin init zsh --disable-up-arrow)"
-source /usr/share/nvm/init-nvm.sh
+command -v zoxide >/dev/null && eval "$(zoxide init zsh)"
+command -v atuin >/dev/null && eval "$(atuin init zsh --disable-up-arrow)"
+[[ -r /usr/share/nvm/init-nvm.sh ]] && source /usr/share/nvm/init-nvm.sh  # pacman -S nvm
 
-unset -f command_not_found_handler # Uncomment to prevent searching for commands not found in package manager
+(( ${+functions[command_not_found_handler]} )) && unset -f command_not_found_handler # Uncomment to prevent searching for commands not found in package manager
 # Secrets (NPM_TOKEN, ...) live in an untracked file
 [[ -r "${ZDOTDIR:-$HOME/.config/zsh}/secrets.zsh" ]] && source "${ZDOTDIR:-$HOME/.config/zsh}/secrets.zsh"
 
 
 # opencode
-export PATH=/home/abhidahal/.opencode/bin:$PATH
-
-# opencode
-export PATH=/home/razorchained/.opencode/bin:$PATH
+[[ -d $HOME/.opencode/bin ]] && export PATH=$HOME/.opencode/bin:$PATH
 
