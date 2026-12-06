@@ -24,9 +24,13 @@ codeEditor = S
 officeSoftware = S .. " 'wps' 'onlyoffice-desktopeditors' 'libreoffice' 'org.libreoffice.LibreOffice'"
 textEditor = S .. " 'kate' 'gnome-text-editor' 'emacs'"
 volumeMixer = S .. " 'pavucontrol-qt' 'pavucontrol'"
-settingsApp = "XDG_CURRENT_DESKTOP=gnome "
+-- end4-pC's settings is a panel inside the shell (no standalone settings.qml),
+-- so toggle it over IPC; fall back to a system settings app if the shell is down.
+settingsApp = "qs -c $qsConfig ipc call TEST_ALIVE ping >/dev/null 2>&1"
+	.. " && qs -c $qsConfig ipc call settings toggle"
+	.. " || XDG_CURRENT_DESKTOP=gnome "
 	.. S
-	.. " 'qs -p ~/.config/quickshell/$qsConfig/settings.qml' 'systemsettings' 'gnome-control-center' 'better-control'"
+	.. " 'systemsettings' 'gnome-control-center' 'better-control'"
 taskManager = S
 	.. " 'flatpak run io.missioncenter.MissionCenter' 'gnome-system-monitor' 'plasma-systemmonitor --page-name Processes' 'command -v btop && kitty -1 fish -c btop'"
 
