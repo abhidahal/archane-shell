@@ -1,0 +1,114 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: razorchained <shresthaanish986@gmail.com>
+Date: Mon, 7 Dec 2026 23:52:53 +0545
+Subject: [PATCH 13/13] notch: dashboard in the center notch while the dynamic
+ island is on
+
+Click the island (or the notch shortcuts) to open a dashboard built from
+end4-pC's dashboard-settings pieces: Home, Media, Quick settings, Tools,
+Notes, AI. Sidebar requests open notch tabs instead while the island is on.
+Requires overlay modules/ii/notch/ and CenterNotchNotifications dashboard mode.
+
+diff --git a/GlobalStates.qml b/GlobalStates.qml
+index 1cd12e3d..9dc383fc 100644
+--- a/GlobalStates.qml
++++ b/GlobalStates.qml
+@@ -84,6 +84,21 @@ Singleton {
+         || Config.options.bar.layouts.middleLayout.includes("dynamicIsland")
+         || Config.options.bar.layouts.rightLayout.includes("dynamicIsland")
+ 
++    // archane: notch dashboard (modules/ii/notch). Available while the dynamic
++    // island is in the bar; opens from the bar's center.
++    readonly property bool notchEnabled: dynamicIslandEnabled && !Config.options.bar.vertical
++    property bool notchOpen: false
++    property string notchTab: "home" // home, media, quick, tools, notes, ai
++    function openNotch(tab) {
++        if (!notchEnabled) return;
++        if (tab) notchTab = tab;
++        notchOpen = true;
++    }
++    function toggleNotch(tab) {
++        if (notchOpen && (!tab || tab === notchTab)) notchOpen = false;
++        else openNotch(tab);
++    }
++
+     signal centeredWallpaperThumpRequested()
+ 
+     // Shared by desktop (Background) and lock screen (LockSurface) scroll-to-cycle
+diff --git a/modules/ii/bar/BarContent.qml b/modules/ii/bar/BarContent.qml
+index 227ee341..e5fcb9c5 100644
+--- a/modules/ii/bar/BarContent.qml
++++ b/modules/ii/bar/BarContent.qml
+@@ -60,6 +60,9 @@ Item {
+         && !Notifications.popupInhibited && Notifications.popupList.length > 0
+         ? Notifications.popupList[Notifications.popupList.length - 1] : null
+     property string centerNotificationPanelMode: ""
++    // archane: the notch dashboard shares the center notch panel with notifications
++    readonly property bool notchDashboardOpen: GlobalStates.notchOpen && GlobalStates.notchEnabled && root.onFocusedScreen
++    onNotchDashboardOpenChanged: if (root.notchDashboardOpen) root.centerNotificationPanelMode = ""
+     readonly property real centerNotchCoverProgress: centerNotchLoader.item?.coverProgress ?? 0
+ 
+     onCenterLatestNotificationChanged: {
+@@ -76,6 +79,7 @@ Item {
+     }
+ 
+     function openCenterNotificationHistory() {
++        GlobalStates.notchOpen = false
+         root.centerNotificationPanelMode = root.centerNotificationPanelMode === "history" ? "" : "history"
+         if (root.centerNotificationPanelMode === "history") {
+             Notifications.timeoutAll()
+@@ -96,14 +100,15 @@ Item {
+         if (root.centerNotificationPanelMode === "peek")
+             Notifications.timeoutAll()
+         root.centerNotificationPanelMode = ""
++        GlobalStates.notchOpen = false
+     }
+ 
+     Loader {
+         id: centerNotchLoader
+-        active: root.centerNotificationsEnabled && !GlobalStates.screenLocked
++        active: (root.centerNotificationsEnabled || GlobalStates.notchEnabled) && !GlobalStates.screenLocked
+         sourceComponent: CenterNotchNotifications {
+             screen: root.screen ?? null
+-            mode: root.centerNotificationPanelMode
++            mode: root.notchDashboardOpen ? "dashboard" : root.centerNotificationPanelMode
+             compactWidth: centerMaterialPill.width
+             surfaceColor: root.materialPillBgColor
+             tabbedCenter: root.hasTabs
+diff --git a/modules/ii/bar/DynamicIsland.qml b/modules/ii/bar/DynamicIsland.qml
+index a2821caf..faf9fab7 100644
+--- a/modules/ii/bar/DynamicIsland.qml
++++ b/modules/ii/bar/DynamicIsland.qml
+@@ -509,4 +509,14 @@ Item {
+             }
+         }
+     }
++
++    // archane: clicking the island opens the notch dashboard (the Media tab when
++    // the island is showing media). Sits below the island's own buttons.
++    MouseArea {
++        z: -1
++        anchors.fill: parent
++        enabled: GlobalStates.notchEnabled
++        cursorShape: Qt.PointingHandCursor
++        onClicked: GlobalStates.toggleNotch(root.activeProvider?.id === "media" ? "media" : "home")
++    }
+ }
+diff --git a/panelFamilies/IllogicalImpulseFamily.qml b/panelFamilies/IllogicalImpulseFamily.qml
+index c136fd2a..6d59bd0f 100644
+--- a/panelFamilies/IllogicalImpulseFamily.qml
++++ b/panelFamilies/IllogicalImpulseFamily.qml
+@@ -29,6 +29,7 @@ import qs.modules.ii.dropover
+ import qs.modules.ii.frame
+ import qs.modules.ii.pinBoard // archane
+ import qs.modules.ii.picker // archane
++import qs.modules.ii.notch // archane
+ 
+ Scope {
+     PanelLoader { extraCondition: !Config.options.bar.vertical; component: Bar {} }
+@@ -58,4 +59,5 @@ Scope {
+     PanelLoader { component: ScreenFrame {} }
+     PanelLoader { component: PinBoard {} } // archane
+     PanelLoader { component: SnippetEditor {} } // archane
++    PanelLoader { component: NotchController {} } // archane
+ }

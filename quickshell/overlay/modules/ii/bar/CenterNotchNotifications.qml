@@ -8,10 +8,11 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.ii.sidebarRight.notifications
+import qs.modules.ii.notch
 
 PanelWindow {
     id: root
-    property string mode: "" // "peek", "history", or closed
+    property string mode: "" // "peek", "history", "dashboard" (archane notch), or closed
     property string shownMode: ""
     property real compactWidth: 130
     property color surfaceColor: Appearance.colors.colUiBackground
@@ -19,8 +20,12 @@ PanelWindow {
     signal closeRequested()
 
     readonly property bool atBottom: Config.options.bar.bottom
-    readonly property real expandedWidth: Math.min(470, Math.max(330, (root.screen?.width ?? 1920) - 40))
-    readonly property real expandedHeight: mode === "history" ? Math.min(450, (root.screen?.height ?? 1080) * 0.65)
+    readonly property bool dashboard: mode === "dashboard"
+    readonly property bool interactive: mode === "history" || mode === "dashboard"
+    readonly property real expandedWidth: dashboard ? Math.min(1060, (root.screen?.width ?? 1920) - 80)
+        : Math.min(470, Math.max(330, (root.screen?.width ?? 1920) - 40))
+    readonly property real expandedHeight: dashboard ? Math.min(600, (root.screen?.height ?? 1080) * 0.7)
+        : mode === "history" ? Math.min(450, (root.screen?.height ?? 1080) * 0.65)
         : Math.min(390, Math.max(160, peekList.contentHeight + 94))
     // Follow the actual height animation, so the bar and popup exchange their
     // content at the same point on both the opening and closing paths.
@@ -64,11 +69,11 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "quickshell:centerNotifications"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: root.mode === "history" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: root.interactive ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
     mask: Region { item: notchBody }
 
     HyprlandFocusGrab {
-        active: root.visible && root.mode === "history"
+        active: root.visible && root.interactive
         windows: [root]
         onCleared: root.closeRequested()
     }
@@ -102,7 +107,7 @@ PanelWindow {
                 margins: 14
             }
             spacing: 10
-            opacity: root.mode !== "" ? 1 : 0
+            opacity: root.mode === "peek" || root.mode === "history" ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: 170 } }
 
@@ -162,6 +167,17 @@ PanelWindow {
                     visible: root.mode === "history"
                 }
             }
+        }
+
+        // archane: notch dashboard (rail + pages), kept alive through the close animation
+        Loader {
+            anchors.fill: parent
+            active: root.shownMode === "dashboard"
+            opacity: root.mode === "dashboard" ? 1 : 0
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: 170 } }
+            sourceComponent: NotchDashboard {}
+            onLoaded: item.forceActiveFocus()
         }
     }
 
