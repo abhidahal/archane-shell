@@ -214,8 +214,11 @@ hl.layer_rule({ match = { namespace = "quickshell:polkit" }, no_anim = true })
 hl.layer_rule({ match = { namespace = "quickshell:popup" }, xray = false, ignore_alpha = 0.1 })
 hl.layer_rule({ match = { namespace = "quickshell:mediaControls" }, ignore_alpha = 0.1 })
 hl.layer_rule({ match = { namespace = "quickshell:reloadPopup" }, animation = "slide" })
-hl.layer_rule({ match = { namespace = "quickshell:regionSelector" }, no_anim = true })
-hl.layer_rule({ match = { namespace = "quickshell:screenshot" }, no_anim = true })
+-- Never blur the screenshot/region tools: with ignore_alpha 0.1 + global xray,
+-- their translucent dim would be blurred to the wallpaper and hide every window
+-- outside the selection. (end-4 avoids this with ignore_alpha 0.79.)
+hl.layer_rule({ match = { namespace = "quickshell:regionSelector" }, no_anim = true, blur = false })
+hl.layer_rule({ match = { namespace = "quickshell:screenshot" }, no_anim = true, blur = false })
 hl.layer_rule({
 	match = { namespace = "quickshell:session" },
 	blur = true,
