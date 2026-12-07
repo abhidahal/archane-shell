@@ -105,6 +105,11 @@ Item {
             icon: "flash_off"
         }
         Indicator {
+            // any other screen shader (Quick settings > Shaders)
+            reveal: HyprlandAntiFlashbangShader.shaderActive && !HyprlandAntiFlashbangShader.enabled
+            icon: "auto_fix_high"
+        }
+        Indicator {
             reveal: Vpn.connected
             icon: "vpn_lock"
         }

@@ -45,7 +45,7 @@ Scope {
         // Notification history in the center notch
         function notifications(): void { GlobalStates.requestCenterNotifications("") }
         function clearNotifications(): void { Notifications.discardAllNotifications() }
-        // Quick settings detail: wifi, bluetooth, output, input, nightLight, vpn, powerProfile
+        // Quick settings detail: wifi, bluetooth, output, input, nightLight, vpn, powerProfile, shaders
         function detail(name: string): void {
             GlobalStates.openNotch("quick");
             if (GlobalStates.notchOpen) GlobalStates.notchDetail = name;
