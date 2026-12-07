@@ -57,6 +57,7 @@ Item {
         case "vpn": return "vpn";
         case "powerProfile": return "powerProfile";
         case "shaders": return "shaders";
+        case "compositorLayout": return "layout";
         default: return "";
         }
     }
@@ -68,10 +69,10 @@ Item {
     // From the notch's final size, not root.height: the dialog fixes its height
     // when shown, which can be while the notch is still animating open.
     readonly property real dialogHeight: Math.max(240, Math.min(560, (root.QsWindow.window?.screen?.height ?? 1080) * 0.7 - 44))
-    readonly property int columns: 5
+    readonly property int columns: 6
     // Your configured quick toggles, plus these (always available here;
     // unavailable ones, e.g. WARP without warp-cli, hide themselves).
-    readonly property var alwaysShown: ["notifications", "gameMode", "cloudflareWarp", "shaders", "powerProfile"]
+    readonly property var alwaysShown: ["notifications", "gameMode", "cloudflareWarp", "shaders", "compositorLayout", "docker", "powerProfile"]
     readonly property var configured: {
         const list = (Config.options.sidebar.quickToggles.android.toggles ?? [])
             .filter(t => root.modelFor(t.type) !== null);
@@ -102,6 +103,8 @@ Item {
         case "antiFlashbang": return antiFlashbangToggle;
         case "vpn": return vpnToggle;
         case "shaders": return shadersToggle;
+        case "compositorLayout": return layoutToggle;
+        case "docker": return dockerToggle;
         default: return null;
         }
     }
@@ -125,6 +128,8 @@ Item {
     Component { id: antiFlashbangToggle; AntiFlashbangToggle {} }
     Component { id: vpnToggle; VpnToggle {} }
     Component { id: shadersToggle; ShadersToggle {} }
+    Component { id: layoutToggle; CompositorLayoutToggle {} }
+    Component { id: dockerToggle; DockerToggle {} }
 
     ColumnLayout {
         anchors.fill: parent
@@ -158,16 +163,24 @@ Item {
                     travelY: -60
 
                     // Power profile shows the current profile ("Performance") as its title
-                    title: modelData.type === "powerProfile" ? (toggleModel.item?.statusText ?? "")
+                    // Mode-style tiles show their current value as the title
+                    title: ["powerProfile", "compositorLayout"].includes(modelData.type) ? (toggleModel.item?.statusText ?? "")
                         : modelData.type === "notifications" ? Translation.tr("Do not disturb")
                         : (toggleModel.item?.name ?? "")
+                    statusOverride: modelData.type === "powerProfile" ? Translation.tr("Power profile")
+                        : modelData.type === "compositorLayout" ? Translation.tr("Window layout")
+                        : modelData.type === "docker" ? (toggleModel.item?.statusText ?? "")
+                        : ""
                     // pC's notifications toggle is "on" when notifications are on;
                     // as a Do not disturb tile it's "on" while silenced.
                     readonly property bool inverted: modelData.type === "notifications"
                     icon: toggleModel.item?.icon ?? "toggle_on"
                     override: ({
                         get: () => tile.inverted ? !(toggleModel.item?.toggled ?? true) : (toggleModel.item?.toggled ?? false),
-                        set: _ => toggleModel.item?.mainAction?.()
+                        set: _ => {
+                            if (tile.modelData.type === "docker") GlobalStates.notchOpen = false;
+                            toggleModel.item?.mainAction?.();
+                        }
                     })
 
                     readonly property string detailName: root.detailFor(modelData.type)
@@ -226,6 +239,7 @@ Item {
             case "vpn": return vpnDialog;
             case "powerProfile": return powerProfileDialog;
             case "shaders": return shaderDialog;
+            case "layout": return layoutDialog;
             default: return null;
             }
         }
@@ -250,4 +264,5 @@ Item {
     Component { id: vpnDialog; VpnDialog { backgroundWidth: root.dialogWidth } }
     Component { id: powerProfileDialog; PowerProfileDialog { backgroundWidth: root.dialogWidth } }
     Component { id: shaderDialog; ShaderDialog { backgroundWidth: root.dialogWidth; backgroundHeight: root.dialogHeight } }
+    Component { id: layoutDialog; LayoutDialog { backgroundWidth: root.dialogWidth } }
 }

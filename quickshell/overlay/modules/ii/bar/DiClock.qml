@@ -113,6 +113,26 @@ Item {
             reveal: Vpn.connected
             icon: "vpn_lock"
         }
+        // Running containers (also keeps the Docker service - and its
+        // Ctrl+Super+D picker shortcut - alive)
+        Revealer {
+            reveal: Docker.runningCount > 0
+            RowLayout {
+                spacing: 2
+                MaterialSymbol {
+                    text: "deployed_code"
+                    iconSize: diClockRoot.iconSize
+                    fill: 1
+                    color: diClockRoot.fg
+                }
+                StyledText {
+                    text: `${Docker.runningCount}`
+                    font.pixelSize: Appearance.font.pixelSize.smallest
+                    font.features: { "tnum": 1 }
+                    color: diClockRoot.fg
+                }
+            }
+        }
         Indicator {
             reveal: !diClockRoot.systemIconsElsewhere && !Network.ethernet
                 && (Network.wifiStatus === "disconnected" || Network.wifiStatus === "disabled")

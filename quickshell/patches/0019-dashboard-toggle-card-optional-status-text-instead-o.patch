@@ -1,0 +1,28 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: razorchained <shresthaanish986@gmail.com>
+Date: Tue, 8 Dec 2026 01:43:20 +0545
+Subject: [PATCH 19/19] dashboard toggle card: optional status text instead of
+ On/Off (archane)
+
+
+diff --git a/modules/ii/settings/DashboardToggleCard.qml b/modules/ii/settings/DashboardToggleCard.qml
+index 05de7731..36574915 100644
+--- a/modules/ii/settings/DashboardToggleCard.qml
++++ b/modules/ii/settings/DashboardToggleCard.qml
+@@ -17,6 +17,7 @@ DashboardCard {
+     property string actionIcon: ""
+     property string actionTip: ""
+     property bool actionAlwaysVisible: false // archane: notch detail buttons (Wi-Fi, Bluetooth, mixers) work while off too
++    property string statusOverride: "" // archane: e.g. "3 running" instead of On/Off
+ 
+     signal actionTriggered()
+     readonly property var control: override ?? SettingsQuickControls.controls[controlKey] ?? null
+@@ -110,7 +111,7 @@ DashboardCard {
+             elide: Text.ElideRight
+         }
+         StyledText {
+-            text: root.checked ? Translation.tr("On") : Translation.tr("Off")
++            text: root.statusOverride !== "" ? root.statusOverride : (root.checked ? Translation.tr("On") : Translation.tr("Off"))
+             font.pixelSize: Appearance.font.pixelSize.smaller
+             color: root.checked ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colSubtext
+             opacity: 0.8
