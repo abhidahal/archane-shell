@@ -7,7 +7,6 @@ import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
-import qs.modules.ii.sidebarRight.notifications
 import qs.modules.ii.notch
 
 PanelWindow {
@@ -23,10 +22,10 @@ PanelWindow {
     readonly property bool dashboard: mode === "dashboard"
     readonly property bool interactive: mode === "history" || mode === "dashboard"
     readonly property real expandedWidth: dashboard ? Math.min(1060, (root.screen?.width ?? 1920) - 80)
-        : Math.min(470, Math.max(330, (root.screen?.width ?? 1920) - 40))
+        : Math.min(520, Math.max(330, (root.screen?.width ?? 1920) - 40))
     readonly property real expandedHeight: dashboard ? Math.min(600, (root.screen?.height ?? 1080) * 0.7)
-        : mode === "history" ? Math.min(450, (root.screen?.height ?? 1080) * 0.65)
-        : Math.min(390, Math.max(160, peekList.contentHeight + 94))
+        : mode === "history" ? Math.min(620, (root.screen?.height ?? 1080) * 0.7)
+        : Math.min(420, Math.max(120, notifList.contentHeight + 28))
     // Follow the actual height animation, so the bar and popup exchange their
     // content at the same point on both the opening and closing paths.
     readonly property real coverProgress: root.visible
@@ -101,72 +100,18 @@ PanelWindow {
             NumberAnimation { duration: 280; easing.type: Easing.InOutCubic }
         }
 
-        ColumnLayout {
+        // archane: notifications as dashboard cards (peek and history)
+        NotchNotificationList {
+            id: notifList
             anchors {
                 fill: parent
                 margins: 14
             }
-            spacing: 10
+            popup: root.shownMode === "peek"
             opacity: root.mode === "peek" || root.mode === "history" ? 1 : 0
-            visible: opacity > 0
+            visible: opacity > 0 && (root.shownMode === "peek" || root.shownMode === "history")
             Behavior on opacity { NumberAnimation { duration: 170 } }
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 10
-                MaterialSymbol {
-                    text: root.mode === "history" ? "notifications" : "notifications_active"
-                    iconSize: 20
-                    color: Appearance.colors.colPrimary
-                }
-                StyledText {
-                    Layout.fillWidth: true
-                    text: root.mode === "history" ? Translation.tr("Notifications") : Translation.tr("New notification")
-                    font.pixelSize: Appearance.font.pixelSize.normal
-                    font.weight: Font.DemiBold
-                    color: Appearance.colors.colOnLayer1
-                }
-                StyledText {
-                    visible: root.mode === "history"
-                    text: Notifications.list.length
-                    font.pixelSize: Appearance.font.pixelSize.small
-                    color: Appearance.colors.colSubtext
-                }
-                MaterialSymbol {
-                    text: "close"
-                    iconSize: 18
-                    color: Appearance.colors.colSubtext
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.closeRequested()
-                    }
-                }
-            }
-
-            Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: 1
-                color: Appearance.colors.colOutlineVariant
-            }
-
-            Item {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                clip: true
-
-                NotificationListView {
-                    id: peekList
-                    anchors.fill: parent
-                    visible: root.mode === "peek"
-                    popup: true
-                }
-
-                NotificationList {
-                    anchors.fill: parent
-                    visible: root.mode === "history"
-                }
-            }
+            onCloseRequested: root.closeRequested()
         }
 
         // archane: notch dashboard (rail + pages), kept alive through the close animation

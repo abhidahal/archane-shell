@@ -1,0 +1,20 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: razorchained <shresthaanish986@gmail.com>
+Date: Tue, 8 Dec 2026 00:34:20 +0545
+Subject: [PATCH 17/17] island: drop the notification view (the center notch
+ shows new notifications)
+
+
+diff --git a/modules/ii/bar/DynamicIsland.qml b/modules/ii/bar/DynamicIsland.qml
+index 07d2dd74..33ea1fd6 100644
+--- a/modules/ii/bar/DynamicIsland.qml
++++ b/modules/ii/bar/DynamicIsland.qml
+@@ -207,7 +207,7 @@ Item {
+     }
+ 
+     readonly property var contentProviders: [
+-        { id: "notification", active: root.latestNotification !== null, component: notificationComponent, width: root.notificationWidth },
++        // archane: no notification view on the island; the center notch shows new notifications
+         { id: "battery",      active: root.batteryAlertActive,          component: batteryComponent,      width: root.batteryWidth },
+         { id: "recording",    active: root.isRecording,                 component: recordingComponent,    width: root.recordingWidth },
+         { id: "timer",        active: root.hasActiveTimer,              component: timerComponent,        width: root.timerWidth },

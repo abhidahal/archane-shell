@@ -41,6 +41,8 @@ Scope {
         function open(tab: string): void { GlobalStates.openNotch(tab) }
         function toggle(tab: string): void { GlobalStates.toggleNotch(tab) }
         function close(): void { GlobalStates.notchOpen = false }
+        // Notification history in the center notch
+        function notifications(): void { GlobalStates.requestCenterNotifications("") }
         // Quick settings detail: wifi, bluetooth, output, input, nightLight, vpn, powerProfile
         function detail(name: string): void {
             GlobalStates.openNotch("quick");
