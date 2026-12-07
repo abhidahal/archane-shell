@@ -21,8 +21,8 @@ PanelWindow {
     readonly property bool atBottom: Config.options.bar.bottom
     readonly property bool dashboard: mode === "dashboard"
     readonly property bool interactive: mode === "history" || mode === "dashboard"
-    // The Media tab is wider: pC's media page needs ~1000px, plus the mixers.
-    readonly property bool wideTab: GlobalStates.notchTab === "media"
+    // Media and Tools are wider: pC's media page + mixers; tools + converter + timer.
+    readonly property bool wideTab: GlobalStates.notchTab === "media" || GlobalStates.notchTab === "tools"
     readonly property real expandedWidth: dashboard ? Math.min(wideTab ? 1440 : 1060, (root.screen?.width ?? 1920) - 80)
         : Math.min(520, Math.max(330, (root.screen?.width ?? 1920) - 40))
     // Tall detail dialogs (night light) get a taller notch while they're open.
