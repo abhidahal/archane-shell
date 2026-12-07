@@ -143,12 +143,42 @@ Item {
     }
     Component {
         id: mediaPage
-        DashboardMediaPage {
-            media: mediaState
-            colors: root.mediaColors
-            pager: root
-            blurSource: art
-            staggerMs: root.staggerMs
+        // pC's media page + full audio output / input mixers beside it
+        RowLayout {
+            spacing: 12
+            DashboardMediaPage {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                media: mediaState
+                colors: root.mediaColors
+                pager: root
+                blurSource: art
+                staggerMs: root.staggerMs
+            }
+            ColumnLayout {
+                Layout.fillHeight: true
+                Layout.preferredWidth: 340
+                Layout.maximumWidth: 340
+                spacing: 12
+                NotchMixerCard {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    isSink: true
+                    pager: root
+                    staggerMs: root.staggerMs
+                    animIndex: 3
+                    travelX: 300
+                }
+                NotchMixerCard {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    isSink: false
+                    pager: root
+                    staggerMs: root.staggerMs
+                    animIndex: 4
+                    travelX: 300
+                }
+            }
         }
     }
     Component {
