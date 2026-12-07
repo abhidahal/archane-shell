@@ -11,7 +11,8 @@ import qs.modules.ii.sidebarRight
 // panel (Config.options.sidebar.quickToggles.android.toggles) plus a few
 // always-shown ones, as pC dashboard toggle cards (NotchToggleTile), and pC's
 // quick sliders. Detail panels open via NotchDetailHost (in NotchDashboard).
-// Docker, Keep awake, Window layout and Power profile live on the Home tab.
+// Docker, Keep awake, Window layout and Power profile live on the Home tab;
+// audio output/input on the Media tab (mixer cards).
 Item {
     id: root
 
@@ -23,13 +24,13 @@ Item {
         "cloudflareWarp", "gameMode", "screenSnip", "colorPicker", "onScreenKeyboard", "mic", "audio",
         "notifications", "powerProfile", "musicRecognition", "antiFlashbang", "vpn", "shaders",
         "compositorLayout", "docker"]
-    // On the Home tab instead (NotchDashboard)
-    readonly property var homeTypes: ["docker", "idleInhibitor", "compositorLayout", "powerProfile"]
+    // Shown on other tabs instead: Home (system tiles) and Media (audio mixers)
+    readonly property var elsewhere: ["docker", "idleInhibitor", "compositorLayout", "powerProfile", "audio", "mic"]
     // Always shown here; unavailable ones (e.g. WARP without warp-cli) hide themselves
     readonly property var alwaysShown: ["notifications", "gameMode", "cloudflareWarp", "shaders"]
     readonly property var configured: {
         const list = (Config.options.sidebar.quickToggles.android.toggles ?? [])
-            .filter(t => root.knownTypes.includes(t.type) && !root.homeTypes.includes(t.type));
+            .filter(t => root.knownTypes.includes(t.type) && !root.elsewhere.includes(t.type));
         for (const type of root.alwaysShown)
             if (!list.some(t => t.type === type))
                 list.push({ type: type, size: 1 });
