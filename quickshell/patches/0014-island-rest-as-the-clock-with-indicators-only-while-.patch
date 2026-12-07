@@ -1,0 +1,45 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: razorchained <shresthaanish986@gmail.com>
+Date: Tue, 8 Dec 2026 00:11:24 +0545
+Subject: [PATCH 14/16] island: rest as the clock with indicators only while
+ active
+
+Idle shows the time (time format setting) via overlay DiClock; music and
+changed modes (mute, DND, idle inhibitor, night light, game mode, power
+profile, anti-flashbang, VPN, Wi-Fi off) appear beside it only when active.
+Media peeks on hover/track change instead of replacing the clock; the inbox
+no longer takes over the island.
+
+diff --git a/modules/ii/bar/DynamicIsland.qml b/modules/ii/bar/DynamicIsland.qml
+index faf9fab7..07d2dd74 100644
+--- a/modules/ii/bar/DynamicIsland.qml
++++ b/modules/ii/bar/DynamicIsland.qml
+@@ -16,7 +16,7 @@ Item {
+     property bool centerPlacement: false
+ 
+     readonly property real pillHeight: 32
+-    readonly property real idleCollapsedWidth: 144
++    readonly property real idleCollapsedWidth: 96 // archane: content-hugging clock (DiClock)
+     readonly property real sessionWidth: 164
+     property real idleTextContentWidth: 0
+     readonly property real idleWidth: Math.max(root.idleCollapsedWidth, root.idleTextContentWidth)
+@@ -212,8 +212,8 @@ Item {
+         { id: "recording",    active: root.isRecording,                 component: recordingComponent,    width: root.recordingWidth },
+         { id: "timer",        active: root.hasActiveTimer,              component: timerComponent,        width: root.timerWidth },
+         { id: "osd",          active: GlobalStates.osdVolumeOpen,       component: osdComponent,          width: root.osdWidth },
+-        { id: "media",        active: root.hasMedia,                    component: mediaComponent,        width: root.mediaWidth },
+-        { id: "inbox",        active: root.notchNotificationsEnabled && Notifications.list.length > 0 && root.latestNotification === null, component: inboxComponent, width: root.inboxWidth },
++        // archane: media no longer replaces the clock; it peeks on hover or track change
++        { id: "media",        active: root.hasMedia && root.mediaTrackInfoVisible, component: mediaComponent,   width: root.mediaWidth },
+         { id: "session",      active: GlobalStates.diSessionOpen,       component: sessionComponent,      width: root.sessionWidth },
+     ]
+ 
+@@ -328,7 +328,7 @@ Item {
+ 
+         Component {
+             id: idleComponent
+-            DiIdle { di: root }
++            DiClock { di: root } // archane: time + active indicators
+         }
+ 
+         Component {

@@ -25,6 +25,12 @@ Scope {
             GlobalStates.sidebarLeftOpen = false;
             GlobalStates.toggleNotch("tools");
         }
+        function onNotchOpenChanged() {
+            if (!GlobalStates.notchOpen) GlobalStates.notchDetail = "";
+        }
+        function onNotchTabChanged() {
+            if (GlobalStates.notchTab !== "quick") GlobalStates.notchDetail = "";
+        }
         function onNotchEnabledChanged() {
             if (!GlobalStates.notchEnabled) GlobalStates.notchOpen = false;
         }
@@ -35,7 +41,12 @@ Scope {
         function open(tab: string): void { GlobalStates.openNotch(tab) }
         function toggle(tab: string): void { GlobalStates.toggleNotch(tab) }
         function close(): void { GlobalStates.notchOpen = false }
-        function state(): string { return JSON.stringify({ enabled: GlobalStates.notchEnabled, open: GlobalStates.notchOpen, tab: GlobalStates.notchTab }) }
+        // Quick settings detail: wifi, bluetooth, output, input, nightLight, vpn
+        function detail(name: string): void {
+            GlobalStates.openNotch("quick");
+            if (GlobalStates.notchOpen) GlobalStates.notchDetail = name;
+        }
+        function state(): string { return JSON.stringify({ enabled: GlobalStates.notchEnabled, open: GlobalStates.notchOpen, tab: GlobalStates.notchTab, detail: GlobalStates.notchDetail }) }
     }
 
     GlobalShortcut {

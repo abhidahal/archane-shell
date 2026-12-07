@@ -1,0 +1,37 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: razorchained <shresthaanish986@gmail.com>
+Date: Tue, 8 Dec 2026 00:11:30 +0545
+Subject: [PATCH 15/16] dashboard toggle card: optional always-visible action
+ button
+
+
+diff --git a/modules/ii/settings/DashboardToggleCard.qml b/modules/ii/settings/DashboardToggleCard.qml
+index 7c437b92..05de7731 100644
+--- a/modules/ii/settings/DashboardToggleCard.qml
++++ b/modules/ii/settings/DashboardToggleCard.qml
+@@ -16,6 +16,7 @@ DashboardCard {
+     property var override: null
+     property string actionIcon: ""
+     property string actionTip: ""
++    property bool actionAlwaysVisible: false // archane: notch detail buttons (Wi-Fi, Bluetooth, mixers) work while off too
+ 
+     signal actionTriggered()
+     readonly property var control: override ?? SettingsQuickControls.controls[controlKey] ?? null
+@@ -128,7 +129,7 @@ DashboardCard {
+ 
+     RippleButton {
+         id: actionButton
+-        visible: root.actionIcon !== "" && root.checked
++        visible: root.actionIcon !== "" && (root.checked || root.actionAlwaysVisible)
+         anchors.right: parent.right
+         anchors.bottom: parent.bottom
+         anchors.margins: 12
+@@ -146,7 +147,7 @@ DashboardCard {
+             text: root.actionIcon
+             iconSize: 22
+             fill: 1
+-            color: Appearance.colors.colOnPrimaryContainer
++            color: root.checked ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnLayer1
+         }
+ 
+         StyledToolTip {
