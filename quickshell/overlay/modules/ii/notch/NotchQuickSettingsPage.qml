@@ -68,10 +68,13 @@ Item {
     // when shown, which can be while the notch is still animating open.
     readonly property real dialogHeight: Math.max(240, Math.min(560, (root.QsWindow.window?.screen?.height ?? 1080) * 0.7 - 44))
     readonly property int columns: 4
-    // Your configured quick toggles, plus power profile (always available here).
+    // Your configured quick toggles, plus Do not disturb and power profile
+    // (always available here).
     readonly property var configured: {
         const list = (Config.options.sidebar.quickToggles.android.toggles ?? [])
             .filter(t => root.modelFor(t.type) !== null);
+        if (!list.some(t => t.type === "notifications"))
+            list.push({ type: "notifications", size: 1 });
         if (!list.some(t => t.type === "powerProfile"))
             list.push({ type: "powerProfile", size: 1 });
         return list;
@@ -152,24 +155,31 @@ Item {
                     travelY: -60
 
                     // Power profile shows the current profile ("Performance") as its title
-                    title: modelData.type === "powerProfile" ? (toggleModel.item?.statusText ?? "") : (toggleModel.item?.name ?? "")
+                    title: modelData.type === "powerProfile" ? (toggleModel.item?.statusText ?? "")
+                        : modelData.type === "notifications" ? Translation.tr("Do not disturb")
+                        : (toggleModel.item?.name ?? "")
+                    // pC's notifications toggle is "on" when notifications are on;
+                    // as a Do not disturb tile it's "on" while silenced.
+                    readonly property bool inverted: modelData.type === "notifications"
                     icon: toggleModel.item?.icon ?? "toggle_on"
                     override: ({
-                        get: () => toggleModel.item?.toggled ?? false,
+                        get: () => tile.inverted ? !(toggleModel.item?.toggled ?? true) : (toggleModel.item?.toggled ?? false),
                         set: _ => toggleModel.item?.mainAction?.()
                     })
 
                     readonly property string detailName: root.detailFor(modelData.type)
-                    actionIcon: detailName !== "" ? "chevron_right" : ""
+                    // Do not disturb's › opens the notification history
+                    readonly property bool opensHistory: modelData.type === "notifications"
+                    actionIcon: (detailName !== "" || opensHistory) ? "chevron_right" : ""
                     actionTip: Translation.tr("Details")
                     actionAlwaysVisible: true
-                    onActionTriggered: root.openDetail(tile.detailName)
+                    onActionTriggered: tile.opensHistory ? GlobalStates.requestCenterNotifications("") : root.openDetail(tile.detailName)
 
                     MouseArea {
                         anchors.fill: parent
                         acceptedButtons: Qt.RightButton
-                        enabled: tile.detailName !== ""
-                        onClicked: root.openDetail(tile.detailName)
+                        enabled: tile.detailName !== "" || tile.opensHistory
+                        onClicked: tile.actionTriggered()
                     }
 
                     Loader {

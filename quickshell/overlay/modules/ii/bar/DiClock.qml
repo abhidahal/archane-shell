@@ -89,10 +89,6 @@ Item {
             icon: "mic_off"
         }
         Indicator {
-            reveal: Notifications.silent
-            icon: "notifications_paused"
-        }
-        Indicator {
             reveal: Idle.inhibit
             icon: "coffee"
         }
@@ -119,9 +115,10 @@ Item {
             tint: Appearance.colors.colError
         }
 
-        // Unread notifications (the notch's notification history on click)
+        // Notifications: unread count, or the paused bell in Do Not Disturb.
+        // Always opens the notification history (including in DND).
         Revealer {
-            reveal: diClockRoot.di.notchNotificationsEnabled && (Notifications.unread ?? 0) > 0 && !Notifications.silent
+            reveal: diClockRoot.di.notchNotificationsEnabled && ((Notifications.unread ?? 0) > 0 || Notifications.silent)
             Item {
                 implicitWidth: notifRow.implicitWidth
                 implicitHeight: notifRow.implicitHeight
@@ -129,12 +126,13 @@ Item {
                     id: notifRow
                     spacing: 2
                     MaterialSymbol {
-                        text: "notifications"
+                        text: Notifications.silent ? "notifications_paused" : "notifications"
                         iconSize: diClockRoot.iconSize
                         fill: 1
                         color: diClockRoot.fg
                     }
                     StyledText {
+                        visible: (Notifications.unread ?? 0) > 0
                         text: `${Notifications.unread}`
                         font.pixelSize: Appearance.font.pixelSize.smallest
                         font.features: { "tnum": 1 }
