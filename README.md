@@ -9,7 +9,8 @@ git clone <this repo> ~/archane && ~/archane/install.sh
 ```
 
 The installer runs end-4's own `./setup install`, composes the shell into
-`~/.config/quickshell/archane`, installs the Hyprland layer, and links `archane` into `~/.local/bin`.
+`~/.config/quickshell/archane`, installs the Hyprland layer and dotfiles, sets up zsh, then runs the post-install
+steps (Neovim config, tmux plugins, npm tools, Acer Predator driver on Acer gaming laptops).
 
 ## How the layers stack
 
@@ -52,6 +53,7 @@ archane save                 # commits → quickshell/patches/
 archane build                # compose + install the shell; then Ctrl+Super+R
 archane dots pull            # copy live edits of tracked dotfiles back into dots/
 archane zsh                  # oh-my-zsh + plugins (256color, autosuggestions, syntax-highlighting), login shell
+archane post-install         # nvim config (avim), tmux tpm, npm tools, Acer Predator driver; skips what's done
 
 archane sync pc              # move pC pin to latest, rebase my patches; stops on conflicts
 archane sync --continue      # after resolving a conflict in .work/end4-pC

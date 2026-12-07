@@ -421,6 +421,97 @@ cmd_zsh() {
 	ok "zsh ready (oh-my-zsh + ${#ZSH_PLUGINS[@]} plugins). Open a new terminal."
 }
 
+# ── post-install ────────────────────────────────────────────────────────────
+# Things that live outside dotfiles: my Neovim config, tmux plugins, dev npm
+# tools, and the Acer Predator turbo/RGB driver on Acer gaming laptops.
+# Every step is skipped when already done, so it is safe to re-run.
+NVIM_REPO=https://github.com/abhidahal/avim
+TPM_REPO=https://github.com/tmux-plugins/tpm
+NPM_GLOBALS=(pnpm yarn @antfu/ni)
+
+ask() { # ask "question" → 0 for yes. Defaults to no; never asks without a terminal.
+	[[ -t 0 ]] || { warn "$1 (skipped: not running in a terminal)"; return 1; }
+	local reply
+	read -r -p "${c_info}??${c_off} $1 [y/N] " reply
+	[[ $reply == [Yy]* ]]
+}
+
+post_nvim() {
+	if [[ -e $CONF/nvim ]]; then ok "Neovim config already present (~/.config/nvim)"; return; fi
+	info "Cloning Neovim config ($NVIM_REPO)"
+	git_ clone --quiet "$NVIM_REPO" "$CONF/nvim"
+}
+
+post_tpm() {
+	local dir="$CONF/tmux/plugins/tpm"
+	if [[ -e $dir ]]; then ok "tmux plugin manager already present"; return; fi
+	info "Cloning tmux plugin manager"
+	git_ clone --quiet --depth 1 "$TPM_REPO" "$dir"
+	info "Inside tmux, press prefix + I to install your plugins"
+}
+
+post_npm() {
+	command -v npm >/dev/null || { warn "npm not installed; skipping ${NPM_GLOBALS[*]}"; return; }
+	local pkg bin missing=()
+	for pkg in "${NPM_GLOBALS[@]}"; do
+		bin=${pkg##*/}
+		command -v "$bin" >/dev/null || missing+=("$pkg")
+	done
+	if ((${#missing[@]} == 0)); then ok "npm tools already installed (${NPM_GLOBALS[*]})"; return; fi
+	if ask "Install dev npm packages globally: ${missing[*]}?"; then
+		sudo npm i -g "${missing[@]}"
+	fi
+}
+
+post_acer() {
+	local vendor product
+	vendor=$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null || true)
+	product=$(cat /sys/class/dmi/id/product_name 2>/dev/null || true)
+	[[ $vendor == Acer* && $product =~ Predator|Helios|Nitro ]] || return 0
+	if pacman -Qq acer-predator-turbo-rgb-git >/dev/null 2>&1 || pacman -Qq Predator-Sense-CLI >/dev/null 2>&1; then
+		ok "Acer Predator turbo/RGB driver already installed ($product)"
+		return
+	fi
+	ask "Detected $product: build and install the Acer Predator turbo/RGB keyboard driver?" || return 0
+	local build
+	build=$(mktemp -d "$CACHE/acer-predator.XXXXXX")
+	cp "$ROOT/extras/acer-predator/"* "$build/"
+	if (cd "$build" && makepkg -si --needed); then
+		ok "Installed acer-predator-turbo-rgb-git (turbo-fan service enabled; RGB: facer_rgb --help)"
+	else
+		warn "Acer driver build failed; build dir kept at $build"
+		return 0
+	fi
+	rm -rf "$build"
+}
+
+cmd_post_install() {
+	info "Post-install"
+	post_nvim
+	post_tpm
+	post_npm
+	post_acer
+}
+
+finished_banner() {
+	cat <<-EOF
+
+	${c_ok}archane is installed.${c_off}
+	  • Log in with the regular "Hyprland" session (${c_warn}not${c_off} the UWSM one).
+	  • Super+Alt+W        choose a wallpaper (colours follow it)
+	  • Alt+Space          search; type ${c_info}keybinds${c_off} to list every shortcut
+	  • Super+I            settings
+	  • Ctrl+Super+Alt+F12 switch between archane's and end-4's Hyprland config
+	  • archane help       maintenance commands (sync, build, edit, …)
+	EOF
+	if [[ ${SHELL##*/} != zsh ]]; then
+		echo "  • Your login shell is $SHELL: chsh -s $(command -v zsh)"
+	fi
+	if [[ ! -d $HOME/.local/state/quickshell/.venv ]]; then
+		warn "Quickshell's Python venv (~/.local/state/quickshell/.venv) is missing; end-4's installer creates it."
+	fi
+}
+
 # ── sync ────────────────────────────────────────────────────────────────────
 sync_pc() {
 	local new=${1:-}
@@ -514,26 +605,27 @@ cmd_install() {
 	checkout_end4 "$END4_REF"
 	if ((!skip_end4)); then
 		if ((update)); then
-			info "Updating end-4's files (step 1/4)"
+			info "Updating end-4's files (step 1/5)"
 			with_end4_hypr run_end4_setup install-files
 		else
-			info "Running end-4's installer (step 1/4). Its prompts are its own."
+			info "Running end-4's installer (step 1/5). Its prompts are its own."
 			with_end4_hypr run_end4_setup install
 		fi
 	fi
 	ensure_hypr_link
 	add_end4_toggle_bind
-	info "Building the archane shell (step 2/4)"
+	info "Building the archane shell (step 2/5)"
 	fetch_pc
 	cmd_build
-	info "Installing dotfiles (step 3/4)"
+	info "Installing dotfiles (step 3/5)"
 	dots_install
 	cmd_zsh
 	mkdir -p "$HOME/.local/bin"
 	ln -sf "$ROOT/bin/archane" "$HOME/.local/bin/archane"
-	info "Switching Hyprland to the archane config (step 4/4)"
+	info "Switching Hyprland to the archane config (step 4/5)"
 	hypr_use archane
-	ok "Done. 'archane hypr toggle' (or Ctrl+Super+Alt+F12) switches between archane and end-4's Hyprland config."
+	cmd_post_install
+	finished_banner
 }
 
 # ── status ──────────────────────────────────────────────────────────────────
@@ -569,6 +661,7 @@ cmd_help() {
 	  hypr status|verify              show the active config / run Hyprland --verify-config
 	  dots [install|pull]             copy dots/ into \$HOME, or pull live edits back into dots/
 	  zsh                             install/update oh-my-zsh + plugins, set zsh as login shell
+	  post-install                    nvim config, tmux plugins, npm tools, Acer Predator driver (skips what's done)
 	  build [--dry-run] [--to DIR]    compose end4-pC + patches + overlay → ~/.config/quickshell/archane
 	  edit / save                     edit pC files as commits / export them to quickshell/patches/
 	  sync [pc|end4|all] [REF]        move upstream pins forward (pc: rebases your patches)
@@ -580,7 +673,7 @@ cmd_help() {
 cmd=${1:-help}
 shift || true
 case $cmd in
-install | build | hypr | dots | zsh | edit | save | sync | status | help) "cmd_$cmd" "$@" ;;
+install | build | hypr | dots | zsh | post-install | edit | save | sync | status | help) "cmd_${cmd//-/_}" "$@" ;;
 -h | --help) cmd_help ;;
 *) die "unknown command: $cmd (see: archane help)" ;;
 esac
