@@ -9,7 +9,8 @@ import qs.modules.common.models.quickToggles
 
 // archane: the dynamic island at rest. Shows the time (Settings > time format)
 // and nothing else by default. Indicators appear only while something is
-// active: music left of the time, changed modes right of it. Hover the island
+// active: music left of the time, changed modes right of it (power profile
+// lives in the notch's Quick settings, not here). Hover the island
 // to peek at the playing track; click to open the notch.
 Item {
     id: diClockRoot
@@ -28,7 +29,6 @@ Item {
     readonly property bool musicPlaying: diClockRoot.di.activePlayer?.isPlaying ?? false
 
     GameModeToggle { id: gameMode }
-    PowerProfilesToggle { id: powerProfile }
 
     component Indicator: Revealer {
         id: indicator
@@ -103,10 +103,6 @@ Item {
         Indicator {
             reveal: gameMode.toggled
             icon: "gamepad"
-        }
-        Indicator {
-            reveal: powerProfile.toggled
-            icon: powerProfile.icon
         }
         Indicator {
             reveal: HyprlandAntiFlashbangShader.enabled

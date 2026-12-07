@@ -102,12 +102,19 @@ Item {
         anchors.margins: 14
         spacing: 14
 
-        DashboardGroupRail {
+        // Wrapped like pC's dashboard (anchored, not laid out): a ColumnLayout can't
+        // be stretched past its children's sizes, which squashed the tiles together.
+        Item {
             Layout.fillHeight: true
-            Layout.preferredWidth: 70
-            groups: root.tabs
-            current: root.requestedTab
-            onPicked: id => GlobalStates.notchTab = id
+            Layout.preferredWidth: 72
+            DashboardGroupRail {
+                anchors.fill: parent
+                anchors.topMargin: 4
+                anchors.bottomMargin: 4
+                groups: root.tabs
+                current: root.requestedTab
+                onPicked: id => GlobalStates.notchTab = id
+            }
         }
 
         Loader {

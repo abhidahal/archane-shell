@@ -55,6 +55,7 @@ Item {
         case "mic": return "input";
         case "nightLight": return "nightLight";
         case "vpn": return "vpn";
+        case "powerProfile": return "powerProfile";
         default: return "";
         }
     }
@@ -67,8 +68,14 @@ Item {
     // when shown, which can be while the notch is still animating open.
     readonly property real dialogHeight: Math.max(240, Math.min(560, (root.QsWindow.window?.screen?.height ?? 1080) * 0.7 - 44))
     readonly property int columns: 4
-    readonly property var configured: (Config.options.sidebar.quickToggles.android.toggles ?? [])
-        .filter(t => root.modelFor(t.type) !== null)
+    // Your configured quick toggles, plus power profile (always available here).
+    readonly property var configured: {
+        const list = (Config.options.sidebar.quickToggles.android.toggles ?? [])
+            .filter(t => root.modelFor(t.type) !== null);
+        if (!list.some(t => t.type === "powerProfile"))
+            list.push({ type: "powerProfile", size: 1 });
+        return list;
+    }
 
     function modelFor(type) {
         switch (type) {
@@ -144,7 +151,8 @@ Item {
                     animIndex: index
                     travelY: -60
 
-                    title: toggleModel.item?.name ?? ""
+                    // Power profile shows the current profile ("Performance") as its title
+                    title: modelData.type === "powerProfile" ? (toggleModel.item?.statusText ?? "") : (toggleModel.item?.name ?? "")
                     icon: toggleModel.item?.icon ?? "toggle_on"
                     override: ({
                         get: () => toggleModel.item?.toggled ?? false,
@@ -203,6 +211,7 @@ Item {
             case "input": return inputDialog;
             case "nightLight": return nightLightDialog;
             case "vpn": return vpnDialog;
+            case "powerProfile": return powerProfileDialog;
             default: return null;
             }
         }
@@ -224,4 +233,5 @@ Item {
     Component { id: inputDialog; VolumeDialog { isSink: false; backgroundWidth: root.dialogWidth; backgroundHeight: root.dialogHeight } }
     Component { id: nightLightDialog; NightLightDialog { backgroundWidth: root.dialogWidth } }
     Component { id: vpnDialog; VpnDialog { backgroundWidth: root.dialogWidth } }
+    Component { id: powerProfileDialog; PowerProfileDialog { backgroundWidth: root.dialogWidth } }
 }
