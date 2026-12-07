@@ -28,7 +28,9 @@ Item {
         editor.forceActiveFocus();
     }
 
+    // Select the newest note once notes have loaded (they may load after this page)
     Component.onCompleted: if (notes.length > 0) selectedId = notes[0].id
+    onNotesChanged: if (selectedId === "" && notes.length > 0) selectedId = notes[0].id
     onSelectedChanged: {
         if (editor.loadedId === selectedId) return;
         saveTimer.flush();

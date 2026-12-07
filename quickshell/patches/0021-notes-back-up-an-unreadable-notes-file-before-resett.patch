@@ -1,0 +1,25 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: razorchained <shresthaanish986@gmail.com>
+Date: Tue, 8 Dec 2026 01:58:31 +0545
+Subject: [PATCH 21/21] notes: back up an unreadable notes file before
+ resetting it
+
+
+diff --git a/services/Notes.qml b/services/Notes.qml
+index 24109ee9..df5a2e84 100644
+--- a/services/Notes.qml
++++ b/services/Notes.qml
+@@ -66,6 +66,13 @@ Singleton {
+                 root.list = Array.isArray(parsed) ? parsed : []
+             } catch (e) {
+                 console.log("[Notes] Corrupt or empty file, resetting to empty list. Error: " + e)
++                // archane: keep a copy of the unreadable file before resetting it,
++                // so notes can't silently disappear (e.g. a half-written file).
++                if (fileContents.trim().length > 0) {
++                    const backup = `${root.filePath}.unreadable-${Date.now()}`
++                    Quickshell.execDetached(["cp", "--", root.filePath, backup])
++                    console.log("[Notes] Saved unreadable notes file to " + backup)
++                }
+                 root.list = []
+                 notesFileView.setText(JSON.stringify(root.list))
+             }
