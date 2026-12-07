@@ -149,35 +149,12 @@ Item {
 
     Component {
         id: homePage
-        // pC's dashboard home + archane's system tiles beside it
-        RowLayout {
-            spacing: 12
-            DashboardHomePage {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                pager: root
-                staggerMs: root.staggerMs
-            }
-            ColumnLayout {
-                Layout.fillHeight: true
-                Layout.preferredWidth: 280
-                Layout.maximumWidth: 280
-                spacing: 12
-                Repeater {
-                    model: ["docker", "idleInhibitor", "compositorLayout", "powerProfile"]
-                    delegate: NotchToggleTile {
-                        required property string modelData
-                        required property int index
-                        type: modelData
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        pager: root
-                        staggerMs: root.staggerMs
-                        animIndex: 6 + index
-                        travelX: 300
-                    }
-                }
-            }
+        // pC's dashboard home, with Docker / Keep awake / layout / power as
+        // icons at the end of its header line
+        DashboardHomePage {
+            pager: root
+            staggerMs: root.staggerMs
+            headerTrailing: Component { NotchHeaderToggles {} }
         }
     }
     Component {
