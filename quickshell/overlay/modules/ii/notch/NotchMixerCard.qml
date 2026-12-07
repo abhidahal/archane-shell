@@ -128,6 +128,7 @@ DashboardCard {
                     rightMargin: 4
                 }
                 isSink: card.isSink
+                spacing: 32 // its list has a -16 bottom margin meant for dialogs
             }
         }
     }
