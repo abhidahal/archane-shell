@@ -241,7 +241,8 @@ Item {
     Component { id: bluetoothDialog; BluetoothDialog { backgroundWidth: root.dialogWidth; backgroundHeight: root.dialogHeight } }
     Component { id: outputDialog; VolumeDialog { isSink: true; backgroundWidth: root.dialogWidth; backgroundHeight: root.dialogHeight } }
     Component { id: inputDialog; VolumeDialog { isSink: false; backgroundWidth: root.dialogWidth; backgroundHeight: root.dialogHeight } }
-    Component { id: nightLightDialog; NightLightDialog { backgroundWidth: root.dialogWidth } }
+    // pC sizes this one 700px; the notch grows for it (CenterNotchNotifications.tallDetail)
+    Component { id: nightLightDialog; NightLightDialog { backgroundWidth: root.dialogWidth; backgroundHeight: Math.min(700, Math.min(780, (root.QsWindow.window?.screen?.height ?? 1080) * 0.85) - 44) } }
     Component { id: vpnDialog; VpnDialog { backgroundWidth: root.dialogWidth } }
     Component { id: powerProfileDialog; PowerProfileDialog { backgroundWidth: root.dialogWidth } }
 }

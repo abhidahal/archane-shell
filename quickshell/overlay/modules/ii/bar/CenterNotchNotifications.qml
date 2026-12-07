@@ -23,7 +23,10 @@ PanelWindow {
     readonly property bool interactive: mode === "history" || mode === "dashboard"
     readonly property real expandedWidth: dashboard ? Math.min(1060, (root.screen?.width ?? 1920) - 80)
         : Math.min(520, Math.max(330, (root.screen?.width ?? 1920) - 40))
-    readonly property real expandedHeight: dashboard ? Math.min(600, (root.screen?.height ?? 1080) * 0.7)
+    // Tall detail dialogs (night light) get a taller notch while they're open.
+    readonly property bool tallDetail: GlobalStates.notchDetail === "nightLight"
+    readonly property real expandedHeight: dashboard ? (tallDetail ? Math.min(780, (root.screen?.height ?? 1080) * 0.85)
+                                                                   : Math.min(600, (root.screen?.height ?? 1080) * 0.7))
         : mode === "history" ? Math.min(620, (root.screen?.height ?? 1080) * 0.7)
         : Math.min(420, Math.max(120, notifList.contentHeight + 28))
     // Follow the actual height animation, so the bar and popup exchange their
