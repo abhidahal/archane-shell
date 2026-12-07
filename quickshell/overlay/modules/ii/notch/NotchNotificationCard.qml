@@ -46,6 +46,7 @@ DashboardCard {
         // ── App header ──────────────────────────────────────────────────
         RowLayout {
             Layout.fillWidth: true
+            Layout.rightMargin: dismissButton.width + 4 // room for the corner close button
             spacing: 10
 
             NotificationAppIcon {
@@ -101,21 +102,6 @@ DashboardCard {
                         color: Appearance.colors.colOnSecondaryContainer
                     }
                 }
-            }
-
-            RippleButton {
-                implicitWidth: 32
-                implicitHeight: 32
-                buttonRadius: 16
-                onClicked: card.dismissAll()
-                contentItem: MaterialSymbol {
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    text: "close"
-                    iconSize: 18
-                    color: Appearance.colors.colSubtext
-                }
-                StyledToolTip { text: card.notifs.length > 1 ? Translation.tr("Dismiss all from this app") : Translation.tr("Dismiss") }
             }
         }
 
@@ -257,4 +243,26 @@ DashboardCard {
         }
     }
 
+
+    // Close (dismiss this app's notifications): always the card's top-right corner
+    RippleButton {
+        id: dismissButton
+        anchors {
+            top: parent.top
+            right: parent.right
+            margins: 10
+        }
+        implicitWidth: 32
+        implicitHeight: 32
+        buttonRadius: 16
+        onClicked: card.dismissAll()
+        contentItem: MaterialSymbol {
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            text: "close"
+            iconSize: 18
+            color: card.urgent ? Appearance.colors.colOnErrorContainer : Appearance.colors.colSubtext
+        }
+        StyledToolTip { text: card.notifs.length > 1 ? Translation.tr("Dismiss all from this app") : Translation.tr("Dismiss") }
+    }
 }

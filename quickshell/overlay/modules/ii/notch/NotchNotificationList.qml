@@ -19,13 +19,19 @@ Item {
     // For the notch to size the peek to its content
     readonly property real contentHeight: header.implicitHeight + 10 + list.contentHeight
 
-    ColumnLayout {
+    // Anchored rather than laid out, so the header always spans the full width
+    // and the close button stays in the top-right corner (also when empty).
+    Item {
         anchors.fill: parent
-        spacing: 10
 
         RowLayout {
             id: header
-            Layout.fillWidth: true
+            anchors {
+                top: parent.top
+                left: parent.left
+                right: parent.right
+                rightMargin: closeButton.width + 10
+            }
             spacing: 10
 
             MaterialShapeWrappedMaterialSymbol {
@@ -110,26 +116,37 @@ Item {
                     }
                 }
             }
+        }
 
-            RippleButton {
-                implicitWidth: 34
-                implicitHeight: 34
-                buttonRadius: 17
-                onClicked: root.closeRequested()
-                contentItem: MaterialSymbol {
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    text: "close"
-                    iconSize: 20
-                    color: Appearance.colors.colSubtext
-                }
+        RippleButton {
+            id: closeButton
+            anchors {
+                top: parent.top
+                right: parent.right
+                topMargin: Math.max(0, (header.height - height) / 2)
+            }
+            implicitWidth: 34
+            implicitHeight: 34
+            buttonRadius: 17
+            onClicked: root.closeRequested()
+            contentItem: MaterialSymbol {
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                text: "close"
+                iconSize: 20
+                color: Appearance.colors.colSubtext
             }
         }
 
         ListView {
             id: list
-            Layout.fillWidth: true
-            Layout.fillHeight: true
+            anchors {
+                top: header.bottom
+                topMargin: 10
+                left: parent.left
+                right: parent.right
+                bottom: parent.bottom
+            }
             clip: true
             spacing: 8
             visible: root.appNames.length > 0
@@ -156,9 +173,11 @@ Item {
         // Empty history
         ColumnLayout {
             visible: !root.popup && Notifications.list.length === 0
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            Item { Layout.fillHeight: true }
+            anchors {
+                horizontalCenter: parent.horizontalCenter
+                verticalCenter: list.verticalCenter
+            }
+            spacing: 6
             MaterialSymbol {
                 Layout.alignment: Qt.AlignHCenter
                 text: "notifications_off"
@@ -170,7 +189,6 @@ Item {
                 text: Translation.tr("No notifications")
                 color: Appearance.colors.colSubtext
             }
-            Item { Layout.fillHeight: true }
         }
     }
 }
