@@ -63,6 +63,14 @@ Item {
             travelX: -300
             clip: true
 
+            // Empty state, centered on the card
+            EmptyState {
+                anchors.centerIn: parent
+                visible: root.notes.length === 0
+                icon: "note_stack"
+                text: Translation.tr("No notes yet")
+            }
+
             ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: 10
@@ -136,12 +144,6 @@ Item {
                         }
                     }
 
-                    StyledText {
-                        anchors.centerIn: parent
-                        visible: root.notes.length === 0
-                        text: Translation.tr("No notes yet")
-                        color: Appearance.colors.colSubtext
-                    }
                 }
             }
         }
@@ -154,6 +156,14 @@ Item {
             animIndex: 1
             travelX: 300
             clip: true
+
+            // Empty state, centered on the card
+            EmptyState {
+                anchors.centerIn: parent
+                visible: root.selected === null
+                icon: "sticky_note_2"
+                text: root.notes.length === 0 ? Translation.tr("Create a note with +") : Translation.tr("Select a note")
+            }
 
             ColumnLayout {
                 anchors.fill: parent
@@ -212,25 +222,24 @@ Item {
                     }
                 }
 
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    visible: root.selected === null
-                    Item { Layout.fillHeight: true }
-                    MaterialSymbol {
-                        Layout.alignment: Qt.AlignHCenter
-                        text: "sticky_note_2"
-                        iconSize: 48
-                        color: Appearance.colors.colSubtext
-                    }
-                    StyledText {
-                        Layout.alignment: Qt.AlignHCenter
-                        text: Translation.tr("Select a note or create one")
-                        color: Appearance.colors.colSubtext
-                    }
-                    Item { Layout.fillHeight: true }
-                }
             }
+        }
+    }
+
+    component EmptyState: Column {
+        property string icon: ""
+        property string text: ""
+        spacing: 8
+        MaterialSymbol {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: parent.icon
+            iconSize: 48
+            color: Appearance.colors.colSubtext
+        }
+        StyledText {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: parent.text
+            color: Appearance.colors.colSubtext
         }
     }
 }
