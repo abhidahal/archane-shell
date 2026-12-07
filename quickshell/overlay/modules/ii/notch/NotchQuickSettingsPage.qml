@@ -68,7 +68,7 @@ Item {
     // From the notch's final size, not root.height: the dialog fixes its height
     // when shown, which can be while the notch is still animating open.
     readonly property real dialogHeight: Math.max(240, Math.min(560, (root.QsWindow.window?.screen?.height ?? 1080) * 0.7 - 44))
-    readonly property int columns: 4
+    readonly property int columns: 5
     // Your configured quick toggles, plus these (always available here;
     // unavailable ones, e.g. WARP without warp-cli, hide themselves).
     readonly property var alwaysShown: ["notifications", "gameMode", "cloudflareWarp", "shaders", "powerProfile"]

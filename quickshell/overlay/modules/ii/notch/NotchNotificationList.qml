@@ -14,6 +14,11 @@ Item {
     property bool popup: false
     signal closeRequested()
 
+    // Escape closes the history (the notch holds keyboard focus while open)
+    focus: !popup
+    Keys.onEscapePressed: root.closeRequested()
+    onVisibleChanged: if (visible && !popup) forceActiveFocus()
+
     readonly property var groups: popup ? Notifications.popupGroupsByAppName : Notifications.groupsByAppName
     readonly property var appNames: popup ? Notifications.popupAppNameList : Notifications.appNameList
     // For the notch to size the peek to its content

@@ -22,7 +22,7 @@ PanelWindow {
     readonly property bool dashboard: mode === "dashboard"
     readonly property bool interactive: mode === "history" || mode === "dashboard"
     // Media and Tools are wider: pC's media page + mixers; tools + converter + timer.
-    readonly property bool wideTab: GlobalStates.notchTab === "media" || GlobalStates.notchTab === "tools"
+    readonly property bool wideTab: ["media", "tools", "quick"].includes(GlobalStates.notchTab)
     readonly property real expandedWidth: dashboard ? Math.min(wideTab ? 1440 : 1060, (root.screen?.width ?? 1920) - 80)
         : Math.min(520, Math.max(330, (root.screen?.width ?? 1920) - 40))
     // Tall detail dialogs (night light) get a taller notch while they're open.
@@ -73,13 +73,22 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "quickshell:centerNotifications"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: root.interactive ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
-    mask: Region { item: notchBody }
+    // Dashboard/history own the keyboard while open (typing works at once,
+    // Escape closes). Peeks never take focus.
+    WlrLayershell.keyboardFocus: root.interactive ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    // While interactive the whole screen is clickable so a click outside the
+    // notch closes it; otherwise only the notch itself takes input.
+    mask: Region { item: root.interactive ? outsideClickCatcher : notchBody }
 
-    HyprlandFocusGrab {
-        active: root.visible && root.interactive
-        windows: [root]
-        onCleared: root.closeRequested()
+    // archane: explicit click-outside-to-close instead of HyprlandFocusGrab,
+    // whose "cleared" also fires when another app merely requests focus, which
+    // closed the notch on its own.
+    MouseArea {
+        id: outsideClickCatcher
+        anchors.fill: parent
+        enabled: root.interactive
+        acceptedButtons: Qt.AllButtons
+        onPressed: root.closeRequested()
     }
 
     Rectangle {
@@ -97,6 +106,14 @@ PanelWindow {
         bottomLeftRadius: root.atBottom ? 0 : radius
         bottomRightRadius: root.atBottom ? 0 : radius
         clip: true
+
+        // Absorb clicks on the notch's own empty space so they don't reach
+        // the outside-click catcher underneath.
+        MouseArea {
+            anchors.fill: parent
+            z: -1
+            acceptedButtons: Qt.AllButtons
+        }
 
         Behavior on width {
             NumberAnimation { duration: 280; easing.type: Easing.InOutCubic }
