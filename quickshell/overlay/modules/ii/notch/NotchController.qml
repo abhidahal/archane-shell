@@ -30,7 +30,7 @@ Scope {
             if (!GlobalStates.notchOpen) GlobalStates.notchDetail = "";
         }
         function onNotchTabChanged() {
-            if (GlobalStates.notchTab !== "quick") GlobalStates.notchDetail = "";
+            GlobalStates.notchDetail = ""; // a detail belongs to the tab that opened it
         }
         function onNotchEnabledChanged() {
             if (!GlobalStates.notchEnabled) GlobalStates.notchOpen = false;
@@ -47,7 +47,8 @@ Scope {
         function clearNotifications(): void { Notifications.discardAllNotifications() }
         // Quick settings detail: wifi, bluetooth, output, input, nightLight, vpn, powerProfile, shaders
         function detail(name: string): void {
-            GlobalStates.openNotch("quick");
+            // layout/power profile tiles live on Home; everything else on Quick
+            GlobalStates.openNotch(["layout", "powerProfile"].includes(name) ? "home" : "quick");
             if (GlobalStates.notchOpen) GlobalStates.notchDetail = name;
         }
         function state(): string { return JSON.stringify({ enabled: GlobalStates.notchEnabled, open: GlobalStates.notchOpen, tab: GlobalStates.notchTab, detail: GlobalStates.notchDetail }) }

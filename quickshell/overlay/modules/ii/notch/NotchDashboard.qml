@@ -134,11 +134,50 @@ Item {
         }
     }
 
+    // Detail panels (Wi-Fi, mixers, power profile, layout, …) over the page area,
+    // whichever tab opened them.
+    NotchDetailHost {
+        anchors {
+            fill: parent
+            leftMargin: 14 + 72 + 14
+            topMargin: 14
+            rightMargin: 14
+            bottomMargin: 14
+        }
+        z: 10
+    }
+
     Component {
         id: homePage
-        DashboardHomePage {
-            pager: root
-            staggerMs: root.staggerMs
+        // pC's dashboard home + archane's system tiles beside it
+        RowLayout {
+            spacing: 12
+            DashboardHomePage {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                pager: root
+                staggerMs: root.staggerMs
+            }
+            ColumnLayout {
+                Layout.fillHeight: true
+                Layout.preferredWidth: 280
+                Layout.maximumWidth: 280
+                spacing: 12
+                Repeater {
+                    model: ["docker", "idleInhibitor", "compositorLayout", "powerProfile"]
+                    delegate: NotchToggleTile {
+                        required property string modelData
+                        required property int index
+                        type: modelData
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        pager: root
+                        staggerMs: root.staggerMs
+                        animIndex: 6 + index
+                        travelX: 300
+                    }
+                }
+            }
         }
     }
     Component {
