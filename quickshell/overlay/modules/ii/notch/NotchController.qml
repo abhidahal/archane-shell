@@ -4,6 +4,7 @@ import Quickshell.Io
 import Quickshell.Hyprland
 import qs
 import qs.services
+import qs.modules.common
 
 // archane: notch shortcuts, IPC, and sidebar redirection.
 //
@@ -13,6 +14,10 @@ import qs.services
 // island off, sidebars behave exactly as in end4-pC.
 Scope {
     id: root
+
+    // Keep the PR-review service (polling + reminders) running while it's
+    // enabled, not only while the notch's Reviews tab is open.
+    readonly property bool reviewsActive: (Config.options.dev?.reviews?.enable ?? false) && DevReviews.cfg !== undefined
 
     Connections {
         target: GlobalStates

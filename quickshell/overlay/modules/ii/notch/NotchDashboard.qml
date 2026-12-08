@@ -48,8 +48,14 @@ Item {
             { id: "ai", count: 0, name: Translation.tr("AI"), icon: "neurology",
               container: mix(c.colSecondaryContainer, c.colTertiaryContainer), onContainer: mix(c.colOnSecondaryContainer, c.colOnTertiaryContainer),
               accent: mix(c.colSecondary, c.colTertiary), onAccent: mix(c.colOnSecondary, c.colOnTertiary) },
-        ];
+            // GitHub PR reviews: only when enabled (Settings > Services > PR reviews)
+            { id: "reviews", count: root.reviewsEnabled ? DevReviews.counts.needsReview : 0, name: Translation.tr("PRs"), icon: "rate_review",
+              container: c.colTertiaryContainer, onContainer: c.colOnTertiaryContainer, accent: c.colTertiary, onAccent: c.colOnTertiary },
+        ].filter(t => t.id !== "reviews" || root.reviewsEnabled);
     }
+    readonly property bool reviewsEnabled: Config.options.dev?.reviews?.enable ?? false
+    // Disabling reviews while on that tab: go home
+    onReviewsEnabledChanged: if (!reviewsEnabled && GlobalStates.notchTab === "reviews") GlobalStates.notchTab = "home"
 
     onRequestedTabChanged: {
         if (requestedTab === shownTab) return;
@@ -128,6 +134,7 @@ Item {
                 case "tools": return toolsPage;
                 case "notes": return notesPage;
                 case "ai": return aiPage;
+                case "reviews": return reviewsPage;
                 default: return homePage;
                 }
             }
@@ -218,6 +225,21 @@ Item {
             staggerMs: root.staggerMs
         }
     }
+    Component {
+        id: reviewsPage
+        // The PR-review queue from the old cheatsheet (DevReviews + gh)
+        DashboardCard {
+            pager: root
+            staggerMs: root.staggerMs
+            travelY: 40
+            clip: true
+            ReviewsView {
+                anchors.fill: parent
+                anchors.margins: 8
+            }
+        }
+    }
+
     Component {
         id: aiPage
         DashboardCard {

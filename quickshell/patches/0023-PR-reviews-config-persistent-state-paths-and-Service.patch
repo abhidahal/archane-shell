@@ -1,0 +1,132 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: razorchained <shresthaanish986@gmail.com>
+Date: Tue, 8 Dec 2026 23:46:54 +0545
+Subject: [PATCH 23/23] PR reviews: config, persistent state, paths and
+ Services settings section (archane notch tab)
+
+
+diff --git a/modules/common/Config.qml b/modules/common/Config.qml
+index 5e085aaa..3f0bc8ec 100644
+--- a/modules/common/Config.qml
++++ b/modules/common/Config.qml
+@@ -105,6 +105,23 @@ Singleton {
+                 ]
+             }
+ 
++            // archane: GitHub PR reviews in the notch dashboard (needs the gh CLI)
++            property JsonObject dev: JsonObject {
++                property JsonObject reviews: JsonObject {
++                    property bool enable: false
++                    property bool reviewRequested: true
++                    property list<string> repoWatchlist: [] // ["owner/repo", ...]
++                    property string vaultReviewsDir: `${Directories.home}/Documents/Work/Reviews` // optional Obsidian review notes
++                    property string vaultName: "Documents"
++                    property int staleDays: 2
++                    property int mergedWindowDays: 7
++                    property int pollInterval: 600000 // ms (10 min)
++                    property string digestTime: "09:00"
++                    property bool digestEnable: true
++                    property string tmuxSession: "Base" // open a repo in this kitty+tmux session
++                }
++            }
++
+             property JsonObject appearance: JsonObject {
+                 property string uiBackground: "themed"
+                 property bool extraBackgroundTint: true
+diff --git a/modules/common/Directories.qml b/modules/common/Directories.qml
+index 680e0500..7d55d619 100644
+--- a/modules/common/Directories.qml
++++ b/modules/common/Directories.qml
+@@ -42,6 +42,7 @@ Singleton {
+     property string desktopNotesPath: FileUtils.trimFileProtocol(`${Directories.state}/user/desktopnotes.txt`)
+ 	property string conflictCachePath: FileUtils.trimFileProtocol(`${Directories.cache}/conflict-killer`)
+     property string notificationsPath: FileUtils.trimFileProtocol(`${Directories.cache}/notifications/notifications.json`)
++    property string devReviewsConfig: FileUtils.trimFileProtocol(`${Directories.shellConfig}/dev-reviews.json`) // archane
+     property string generatedMaterialThemePath: FileUtils.trimFileProtocol(`${Directories.state}/user/generated/colors.json`)
+     property string generatedWallpaperCategoryPath: FileUtils.trimFileProtocol(`${Directories.state}/user/generated/wallpaper/category.txt`)
+     property string cliphistDecode: FileUtils.trimFileProtocol(`/tmp/quickshell/media/cliphist`)
+diff --git a/modules/common/Persistent.qml b/modules/common/Persistent.qml
+index 2792a0c1..62b9820b 100644
+--- a/modules/common/Persistent.qml
++++ b/modules/common/Persistent.qml
+@@ -58,6 +58,13 @@ Singleton {
+ 
+             property string hyprlandInstanceSignature: ""
+ 
++            // archane: PR review reminders
++            property JsonObject devReviews: JsonObject {
++                property list<string> notifiedKeys: []
++                property string lastDigestDate: ""
++                property string lastRefresh: ""
++            }
++
+             property JsonObject ai: JsonObject {
+                 property string model: "gemini-2.5-flash"
+                 property real temperature: 0.5
+diff --git a/modules/ii/settings/pages/ServicesConfig.qml b/modules/ii/settings/pages/ServicesConfig.qml
+index 5e626b56..d8c27c51 100644
+--- a/modules/ii/settings/pages/ServicesConfig.qml
++++ b/modules/ii/settings/pages/ServicesConfig.qml
+@@ -130,6 +130,62 @@ ContentPage {
+             }
+         }
+ 
++        // archane: GitHub PR reviews tab in the notch dashboard
++        ContentSection {
++            icon: "rate_review"
++            shape: MaterialShape.Shape.Cookie6Sided
++            title: Translation.tr("PR reviews (GitHub)")
++
++            GroupedList {
++                ConfigSwitch {
++                    buttonIcon: "rate_review"
++                    text: Translation.tr("Show PR reviews in the notch dashboard (needs gh: run `gh auth login` once)")
++                    checked: Config.options.dev.reviews.enable
++                    onCheckedChanged: Config.options.dev.reviews.enable = checked
++                }
++                ConfigSwitch {
++                    buttonIcon: "person_search"
++                    enabled: Config.options.dev.reviews.enable
++                    text: Translation.tr("Include PRs requesting my review")
++                    checked: Config.options.dev.reviews.reviewRequested
++                    onCheckedChanged: Config.options.dev.reviews.reviewRequested = checked
++                }
++                ConfigTextArea {
++                    id: prWatchlistField
++                    Layout.fillWidth: true
++                    fieldWidth: 250
++                    buttonIcon: "visibility"
++                    enabled: Config.options.dev.reviews.enable
++                    text: Translation.tr("Watched repos (owner/repo, comma-separated)")
++                    value: Config.options.dev.reviews.repoWatchlist.join(", ")
++                    onValueChanged: prWatchlistTimer.restart()
++                    Timer {
++                        id: prWatchlistTimer
++                        interval: 800
++                        onTriggered: Config.options.dev.reviews.repoWatchlist =
++                            prWatchlistField.value.split(",").map(r => r.trim()).filter(r => /^[^\s\/]+\/[^\s\/]+$/.test(r))
++                    }
++                }
++                ConfigSpinBox {
++                    icon: "update"
++                    enabled: Config.options.dev.reviews.enable
++                    text: Translation.tr("Refresh every (minutes)")
++                    value: Math.round(Config.options.dev.reviews.pollInterval / 60000)
++                    from: 2
++                    to: 120
++                    stepSize: 1
++                    onValueChanged: Config.options.dev.reviews.pollInterval = value * 60000
++                }
++                ConfigSwitch {
++                    buttonIcon: "notifications"
++                    enabled: Config.options.dev.reviews.enable
++                    text: Translation.tr("Reminders: stale PRs and a daily digest")
++                    checked: Config.options.dev.reviews.digestEnable
++                    onCheckedChanged: Config.options.dev.reviews.digestEnable = checked
++                }
++            }
++        }
++
+         ContentSection {
+             icon: "search"
+             shape: MaterialShape.Shape.Cookie6Sided
