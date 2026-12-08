@@ -51,20 +51,70 @@ Item {
         Component.onCompleted: diClockRoot.di.idleTextContentWidth = row.implicitWidth + diClockRoot.sidePadding * 2
 
         // ── Left: music ─────────────────────────────────────────────────
+        // Live audio visualizer while playing (Settings > Bar > Dynamic island >
+        // visualizer style: dots / wave), a note icon while paused.
+        // Click: notch Media tab · middle-click: play/pause · scroll: next/previous.
         Revealer {
             reveal: diClockRoot.di.hasMedia
-            MaterialSymbol {
-                text: diClockRoot.musicPlaying ? "graphic_eq" : "music_note"
-                iconSize: diClockRoot.iconSize
-                fill: 1
-                color: Appearance.colors.colPrimary
+            Item {
+                id: music
+                readonly property string style: Config.options.bar.dynamicIsland.visualizerStyle ?? "dots"
+                readonly property bool live: diClockRoot.musicPlaying && style !== "none"
+                implicitWidth: live ? (style === "wave" ? 34 : dots.implicitWidth) : noteIcon.implicitWidth
+                implicitHeight: diClockRoot.iconSize + 4
+                Behavior on implicitWidth { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+
+                MaterialSymbol {
+                    id: noteIcon
+                    anchors.centerIn: parent
+                    visible: !music.live
+                    text: "music_note"
+                    iconSize: diClockRoot.iconSize
+                    fill: 1
+                    color: Appearance.colors.colPrimary
+                }
+                Visualizer {
+                    id: dots
+                    anchors.centerIn: parent
+                    visible: music.live && music.style !== "wave"
+                    height: diClockRoot.di.pillHeight * 0.6
+                    vertical: false
+                    isMaterial: false
+                    barCount: 5
+                    dotSize: 3
+                    dotSpacing: 2
+                    maxBarHeight: diClockRoot.di.pillHeight * 0.6
+                    barColor: Appearance.colors.colPrimary
+                }
+                WaveVisualizer {
+                    anchors.centerIn: parent
+                    visible: music.live && music.style === "wave"
+                    width: 34
+                    height: diClockRoot.di.pillHeight * 0.7
+                    live: diClockRoot.musicPlaying
+                    points: GlobalStates.visualizerPoints
+                    maxVisualizerValue: 1000
+                    smoothing: 2
+                    color: Appearance.colors.colPrimary
+                }
+
                 MouseArea {
                     anchors.fill: parent
                     anchors.margins: -4
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: GlobalStates.notchEnabled
-                        ? GlobalStates.toggleNotch("media")
-                        : (diClockRoot.di.activePlayer?.togglePlaying())
+                    acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                    onClicked: event => {
+                        const player = diClockRoot.di.activePlayer;
+                        if (event.button === Qt.MiddleButton) player?.togglePlaying();
+                        else if (GlobalStates.notchEnabled) GlobalStates.toggleNotch("media");
+                        else player?.togglePlaying();
+                    }
+                    onWheel: wheel => {
+                        const player = diClockRoot.di.activePlayer;
+                        if (!player) return;
+                        if (wheel.angleDelta.y > 0 && player.canGoNext) player.next();
+                        else if (wheel.angleDelta.y < 0 && player.canGoPrevious) player.previous();
+                    }
                 }
             }
         }
