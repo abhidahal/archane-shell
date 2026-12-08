@@ -51,8 +51,11 @@ Item {
             // GitHub PR reviews: only when enabled (Settings > Services > PR reviews)
             { id: "reviews", count: root.reviewsEnabled ? DevReviews.counts.needsReview : 0, name: Translation.tr("PRs"), icon: "rate_review",
               container: c.colTertiaryContainer, onContainer: c.colOnTertiaryContainer, accent: c.colTertiary, onAccent: c.colOnTertiary },
-        ].filter(t => t.id !== "reviews" || root.reviewsEnabled);
+        ].filter(t => t.id !== "reviews" || root.reviewsEnabled)
+         .sort((a, b) => root.tabOrder.indexOf(a.id) - root.tabOrder.indexOf(b.id));
     }
+    // Rail order
+    readonly property var tabOrder: ["home", "ai", "quick", "tools", "notes", "media", "reviews"]
     readonly property bool reviewsEnabled: Config.options.dev?.reviews?.enable ?? false
     // Disabling reviews while on that tab: go home
     onReviewsEnabledChanged: if (!reviewsEnabled && GlobalStates.notchTab === "reviews") GlobalStates.notchTab = "home"
