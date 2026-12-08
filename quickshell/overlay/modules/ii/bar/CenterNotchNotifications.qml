@@ -11,7 +11,7 @@ import qs.modules.ii.notch
 
 PanelWindow {
     id: root
-    property string mode: "" // "peek", "history", "dashboard" (archane notch), or closed
+    property string mode: "" // "peek", "history", "dashboard", "picker" (archane notch), or closed
     property string shownMode: ""
     property real compactWidth: 130
     property color surfaceColor: Appearance.colors.colUiBackground
@@ -20,13 +20,16 @@ PanelWindow {
 
     readonly property bool atBottom: Config.options.bar.bottom
     readonly property bool dashboard: mode === "dashboard"
-    readonly property bool interactive: mode === "history" || mode === "dashboard"
-    readonly property real expandedWidth: dashboard ? Math.min(1440, (root.screen?.width ?? 1920) - 80) // one size for every tab
+    readonly property bool picker: mode === "picker"
+    readonly property bool interactive: mode === "history" || mode === "dashboard" || mode === "picker"
+    readonly property real expandedWidth: picker ? Math.min(680, (root.screen?.width ?? 1920) - 80)
+        : dashboard ? Math.min(1440, (root.screen?.width ?? 1920) - 80) // one size for every tab
         : Math.min(520, Math.max(330, (root.screen?.width ?? 1920) - 40))
     // Tall detail dialogs (night light) get a taller notch while they're open.
     readonly property bool tallDetail: GlobalStates.notchDetail === "nightLight"
     readonly property real expandedHeight: dashboard ? (tallDetail ? Math.min(780, (root.screen?.height ?? 1080) * 0.85)
                                                                    : Math.min(660, (root.screen?.height ?? 1080) * 0.7))
+        : mode === "picker" ? Math.min(520, (root.screen?.height ?? 1080) * 0.6)
         : mode === "history" ? Math.min(620, (root.screen?.height ?? 1080) * 0.7)
         : Math.min(420, Math.max(120, notifList.contentHeight + 28))
     // Follow the actual height animation, so the bar and popup exchange their
@@ -132,6 +135,19 @@ PanelWindow {
             visible: opacity > 0 && (root.shownMode === "peek" || root.shownMode === "history")
             Behavior on opacity { NumberAnimation { duration: 170 } }
             onCloseRequested: root.closeRequested()
+        }
+
+        // archane: pick.sh picker (snippets, ssh, docker, tmux, files)
+        Loader {
+            anchors.fill: parent
+            anchors.margins: 14
+            active: root.shownMode === "picker"
+            opacity: root.mode === "picker" ? 1 : 0
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: 170 } }
+            sourceComponent: NotchPicker {
+                onCloseRequested: root.closeRequested()
+            }
         }
 
         // archane: notch dashboard (rail + pages), kept alive through the close animation
