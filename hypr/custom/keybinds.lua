@@ -36,7 +36,6 @@ hl.cheat.bind(
 
 -- Fork intentionally leaves the following commented out (defaults come from the main keybinds.lua):
 -- hl.cheat.bind("SUPER + Return", hl.dsp.exec_cmd(hyprScripts .. "/launch_first_available.sh \"${TERMINAL}\" ..."), "Terminal")
--- hl.cheat.bind("SUPER + T", hl.dsp.exec_cmd(hyprScripts .. "/launch_first_available.sh ..."), "Todo Manager")
 -- hl.cheat.hide("CTRL + ALT + T",              hl.dsp.exec_cmd(hyprScripts .. "/launch_first_available.sh ..."))
 -- hl.cheat.bind("SUPER + E", hl.dsp.exec_cmd(hyprScripts .. "/launch_first_available.sh \"dolphin\" ..."), "File manager")
 
@@ -59,7 +58,7 @@ hl.cheat.section("Productivity", "rocket_launch")
 hl.cheat.bind("CTRL + SUPER + F", hl.dsp.exec_cmd(hyprScripts .. "/focus-mode.sh"), "Toggle focus mode")
 
 -- Developer pickers (all use the shared QML picker; fuzzel is the fallback).
-hl.cheat.bind("CTRL + SUPER + T", hl.dsp.exec_cmd(hyprScripts .. "/tmux-picker.sh"), "Tmux session/window picker")
+hl.cheat.bind("SUPER + T", hl.dsp.exec_cmd(hyprScripts .. "/tmux-picker.sh"), "Tmux session/window picker")
 hl.cheat.bind("CTRL + SUPER + S", hl.dsp.exec_cmd(hyprScripts .. "/ssh-picker.sh"), "SSH host picker")
 hl.cheat.bind(
 	"CTRL + SUPER + P",

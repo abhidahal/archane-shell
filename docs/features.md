@@ -104,7 +104,7 @@ only the first is reachable.
 |---|---|---|
 | **PR reviews** | <kbd>Super</kbd> + <kbd>G</kbd> | your review queue by status (needs review, changes requested, awaiting merge…), with reminders and links to the PR and its note |
 | **Docker** | <kbd>Ctrl</kbd> + <kbd>Super</kbd> + <kbd>D</kbd> | pick a container → logs, shell, start, stop, restart, remove; or a Compose project → up, down, restart, logs, ps. Podman works too |
-| **tmux / SSH / file / snippet pickers** | <kbd>Ctrl</kbd> + <kbd>Super</kbd> + <kbd>T</kbd> / <kbd>S</kbd> / <kbd>P</kbd> / <kbd>;</kbd> | jump to a tmux session, an SSH host, a file in the current repo, or expand a snippet |
+| **tmux / SSH / file / snippet pickers** | <kbd>Super</kbd> + <kbd>T</kbd>; <kbd>Ctrl</kbd> + <kbd>Super</kbd> + <kbd>S</kbd> / <kbd>P</kbd> / <kbd>;</kbd> | jump to a tmux session, an SSH host, a file in the current repo, or expand a snippet |
 | **Focus mode** | <kbd>Ctrl</kbd> + <kbd>Super</kbd> + <kbd>F</kbd> | keep-awake on, notifications silenced |
 | **Dropdown terminal** | <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>Enter</kbd> | a terminal that slides down over everything |
 | **Pin board** | <kbd>Super</kbd> + <kbd>Q</kbd> | a panel for things you want to keep at hand |

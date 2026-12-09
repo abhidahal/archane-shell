@@ -515,7 +515,7 @@ post_acer() {
 
 # Packages archane's own features use that end-4's installer doesn't bring in.
 ARCHANE_PACKAGES=(
-	tmux            # Alt+Return terminal (tmux session), Ctrl+Super+T tmux picker
+	tmux            # Alt+Return terminal (tmux session), Super+T tmux picker
 	github-cli      # PR reviews (notch PRs tab, Super+G)
 	docker          # container picker (Ctrl+Super+D) + island Docker icon
 	satty           # screenshot editor option
@@ -525,7 +525,6 @@ ARCHANE_PACKAGES=(
 	obsidian        # notes: special workspace at startup + its keybind
 	docker-compose  # compose projects in the docker picker
 	nwg-displays    # monitor layout (writes hypr monitors.lua / workspaces.lua)
-	errands         # Super+T todo app
 	diffnav         # gh-dash diff viewer
 	git-delta       # git diff pager
 	silicon         # code screenshots
@@ -571,6 +570,43 @@ post_docker() { # the container picker and island icon need access to the daemon
 	fi
 }
 
+# Wallpaper colours (matugen, see dots/.config/matugen/config.toml) reach
+# Obsidian, Claude Code, lazygit and gh-dash through files those apps read.
+# lazygit (LG_CONFIG_FILE in zsh) and gh-dash (matugen post_hook) need nothing
+# here; Obsidian and Claude Code have to be told to use them.
+OBSIDIAN_VAULT="$HOME/Documents"
+post_theming() {
+	command -v jq >/dev/null || { warn "jq not installed; skipping Obsidian/Claude Code theming"; return; }
+	local f tmp
+	# Obsidian: enable the matugen + hidden-frames snippets in the vault
+	mkdir -p "$OBSIDIAN_VAULT/.obsidian/snippets"
+	f="$OBSIDIAN_VAULT/.obsidian/appearance.json"
+	[[ -s $f ]] || echo '{}' >"$f"
+	tmp=$(mktemp)
+	jq '.enabledCssSnippets = ((.enabledCssSnippets // []) + ["matugen-theme", "hidden-frames"] | unique)' "$f" >"$tmp" && mv "$tmp" "$f"
+	# ...and register ~/Documents as a vault, so obsidian://open?vault=Documents works
+	f="$CONF/obsidian/obsidian.json"
+	mkdir -p "$CONF/obsidian"
+	[[ -s $f ]] || echo '{"vaults":{}}' >"$f"
+	if ! jq -e --arg p "$OBSIDIAN_VAULT" '.vaults // {} | to_entries | any(.value.path == $p)' "$f" >/dev/null; then
+		tmp=$(mktemp)
+		jq --arg p "$OBSIDIAN_VAULT" --arg id "$(head -c8 /dev/urandom | od -An -tx1 | tr -d ' \n')" --argjson ts "$(date +%s%3N)" \
+			'.vaults[$id] = {path: $p, ts: $ts, open: true}' "$f" >"$tmp" && mv "$tmp" "$f"
+	fi
+	ok "Obsidian: vault $OBSIDIAN_VAULT uses the wallpaper colour snippet"
+	# Claude Code: the custom theme matugen writes to ~/.claude/themes/matugen.json
+	mkdir -p "$HOME/.claude/themes"
+	f="$HOME/.claude/themes/matugen.json" # placeholder until the first wallpaper change
+	[[ -s $f ]] || echo '{"name": "Matugen", "base": "dark", "overrides": {}}' >"$f"
+	f="$HOME/.claude/settings.json"
+	[[ -s $f ]] || echo '{}' >"$f"
+	if [[ $(jq -r '.theme // ""' "$f") != custom:matugen ]]; then
+		tmp=$(mktemp)
+		jq '.theme = "custom:matugen"' "$f" >"$tmp" && mv "$tmp" "$f"
+	fi
+	ok "Claude Code: theme follows the wallpaper (custom:matugen)"
+}
+
 post_wayclick() { # keyboard click sounds (Super+K): build the player once
 	local script="$QS_TARGET/scripts/keyboard/wayclick.sh"
 	if [[ -f $HOME/contained_apps/uv/wayclick/.build_marker_v10 ]]; then
@@ -598,6 +634,7 @@ cmd_post_install() {
 	post_packages
 	post_gh_dash
 	post_docker
+	post_theming
 	cmd_grub
 	cmd_gdm
 	post_wayclick
@@ -799,7 +836,7 @@ cmd_help() {
 	  zsh                             install/update oh-my-zsh + plugins, set zsh as login shell
 	  grub                            apply the Archane boot menu (GRUB) theme
 	  gdm                             install + enable GDM if no login screen is set up
-	  post-install                    nvim config, tmux plugins, npm tools, Acer Predator driver, feature packages, gh-dash, docker group, GRUB theme, GDM, keyboard click sounds (skips what's done)
+	  post-install                    nvim config, tmux plugins, npm tools, Acer Predator driver, feature packages, gh-dash, docker group, app theming, GRUB theme, GDM, keyboard click sounds (skips what's done)
 	  build [--dry-run] [--to DIR]    compose end4-pC + patches + overlay → ~/.config/quickshell/archane
 	  edit / save                     edit pC files as commits / export them to quickshell/patches/
 	  sync [pc|end4|all] [REF]        move upstream pins forward (pc: rebases your patches)

@@ -54,9 +54,10 @@ without a terminal they're skipped and print the command to run later.
 | tmux | clones the tmux plugin manager | no |
 | npm tools | installs `pnpm yarn @antfu/ni` globally | yes |
 | Acer Predator | builds the turbo-fan / RGB keyboard driver, **only on Acer Predator, Helios and Nitro** | yes |
-| Feature packages | `tmux github-cli docker satty grim ffmpeg easyeffects obsidian docker-compose nwg-displays errands diffnav git-delta silicon worktrunk nwg-look reflector`, plus `gradia zen-browser-bin localsend-bin` from the AUR (via yay or paru) | yes |
+| Feature packages | `tmux github-cli docker satty grim ffmpeg easyeffects obsidian docker-compose nwg-displays diffnav git-delta silicon worktrunk nwg-look reflector`, plus `gradia zen-browser-bin localsend-bin` from the AUR (via yay or paru) | yes |
 | gh-dash | `gh extension install dlvhdr/gh-dash`; needs `gh auth login` first, otherwise it prints the command to run later | no |
 | Docker | enables `docker.service` and adds you to the `docker` group (this gives root-equivalent access to Docker) | yes |
+| App theming | wallpaper colours in other apps: enables the `matugen-theme` + `hidden-frames` snippets in the Obsidian vault `~/Documents` (and registers it), sets Claude Code's theme to `custom:matugen`. lazygit and gh-dash need no setup | no |
 | Boot menu theme | the "Archane" GRUB theme: copies it to `/usr/share/grub/themes/Archane`, sets `GRUB_THEME`, `gfxterm`, remembers the last entry, regenerates `grub.cfg` (backups: `*.archane.bkp`). Skipped without GRUB. Re-run: `archane grub` | yes |
 | Login screen | installs and enables GDM, **only if no display manager is enabled** (SDDM, LightDM, greetd... are left alone). Re-run: `archane gdm` | yes |
 | Keyboard click sounds | builds the click player in `~/contained_apps/uv/wayclick`; the sound pack comes from `dots/`; offers the `input` group | only if something's missing |

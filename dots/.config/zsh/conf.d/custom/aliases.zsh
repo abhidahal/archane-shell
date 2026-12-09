@@ -17,10 +17,11 @@ alias ll='ls -l --color=auto --group-directories-first'
 # Lists all files in long format, with directories listed first
 alias la='ls -al --color=auto --group-directories-first'
 
-# lazygit alias - loads static config.yml first, then matugen's theme.yml so
-# theme colors override the defaults. Split-file setup means matugen only ever
-# writes theme.yml; config.yml stays clean and repo-managed.
-alias lg='lazygit -ucf $HOME/.config/lazygit/config.yml,$HOME/.config/lazygit/theme.yml'
+# lazygit: load the static config.yml, then matugen's theme.yml on top, for
+# every lazygit (tmux binds too), not just the alias. matugen only ever writes
+# theme.yml; config.yml stays clean and repo-managed.
+export LG_CONFIG_FILE="$HOME/.config/lazygit/config.yml,$HOME/.config/lazygit/theme.yml"
+alias lg='lazygit'
 
 # Uses bat instead of cat for syntax highlighting
 alias cat='bat'

@@ -144,7 +144,6 @@ changing binds.
 | <kbd>Alt</kbd> + <kbd>M</kbd> | Messaging Hub |
 | <kbd>Super</kbd> + <kbd>I</kbd> | Settings app |
 | <kbd>Super</kbd> + <kbd>E</kbd> | File manager |
-| <kbd>Super</kbd> + <kbd>T</kbd> | Todo Manager |
 | <kbd>Alt</kbd> + <kbd>B</kbd> | Browser |
 | <kbd>Alt</kbd> + <kbd>C</kbd> | Code editor |
 | <kbd>Super</kbd> + <kbd>Alt</kbd> + <kbd>V</kbd> | Volume mixer |
@@ -166,7 +165,7 @@ changing binds.
 | Keys | Action |
 | :--- | :--- |
 | <kbd>Super</kbd> + <kbd>Ctrl</kbd> + <kbd>F</kbd> | Toggle focus mode |
-| <kbd>Super</kbd> + <kbd>Ctrl</kbd> + <kbd>T</kbd> | Tmux session/window picker |
+| <kbd>Super</kbd> + <kbd>T</kbd> | Tmux session/window picker |
 | <kbd>Super</kbd> + <kbd>Ctrl</kbd> + <kbd>S</kbd> | SSH host picker |
 | <kbd>Super</kbd> + <kbd>Ctrl</kbd> + <kbd>P</kbd> | Fuzzy file picker (git repo, or ~ fallback) |
 | <kbd>Super</kbd> + <kbd>Ctrl</kbd> + <kbd>D</kbd> | Docker/Podman container picker |

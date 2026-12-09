@@ -514,7 +514,6 @@ hl.cheat.bind(
 	hl.dsp.exec_cmd(hyprScripts .. '/summon_to_current.sh org.kde.dolphin "dolphin"'),
 	"File manager"
 )
-hl.cheat.bind("SUPER + T", hl.dsp.exec_cmd(hyprScripts .. '/launch_first_available.sh "errands"'), "Todo Manager")
 hl.cheat.bind(
 	"ALT + B",
 	hl.dsp.exec_cmd(
