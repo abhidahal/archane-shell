@@ -1,1 +1,4 @@
 .work/
+
+# gh login token, never commit
+dots/.config/gh/hosts.yml

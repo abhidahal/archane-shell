@@ -379,7 +379,7 @@ ZSH_PLUGINS=(
 	https://github.com/zsh-users/zsh-autosuggestions
 	https://github.com/zsh-users/zsh-syntax-highlighting
 )
-ZSH_PACKAGES=(zsh starship zoxide atuin fzf eza bat duf yazi fd ripgrep nvm)
+ZSH_PACKAGES=(zsh starship zoxide atuin fzf eza bat duf yazi fd ripgrep nvm nodejs npm lazygit qrencode)
 
 # pkg_install pkg... : install official-repo packages that aren't installed yet.
 # One pacman call aborts entirely if any package fails (conflict, stale mirror,
@@ -512,10 +512,21 @@ ARCHANE_PACKAGES=(
 	ffmpeg          # recording / wallpaper thumbnails
 	easyeffects     # audio effects toggle
 	obsidian        # notes: special workspace at startup + its keybind
+	docker-compose  # compose projects in the docker picker
+	nwg-displays    # monitor layout (writes hypr monitors.lua / workspaces.lua)
+	errands         # Super+T todo app
+	diffnav         # gh-dash diff viewer
+	git-delta       # git diff pager
+	silicon         # code screenshots
+	worktrunk       # git worktree manager
+	nwg-look        # GTK theme settings
+	reflector       # pacman mirror ranking
+	less            # pager
 )
 ARCHANE_AUR_PACKAGES=(
 	gradia          # screenshot preview "Edit"
 	zen-browser-bin # Alt+B browser
+	localsend-bin   # file sharing with phones / other PCs
 )
 
 post_packages() {
