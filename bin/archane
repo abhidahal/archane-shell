@@ -595,6 +595,11 @@ finished_banner() {
 		warn "These packages did not install: ${FAILED_PKGS[*]}"
 		warn "  Fix with: sudo pacman -Syu ${FAILED_PKGS[*]}"
 	fi
+	if ! command -v qs >/dev/null; then
+		warn "Quickshell (qs) isn't installed, so the bar won't start. Build it with:"
+		warn "  cd $END4_DIR/sdata/dist-arch/illogical-impulse-quickshell-git && makepkg -Afsi"
+		warn "  (if git.outfoxxed.me is down, prefix makepkg with: GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=url.$QS_MIRROR.insteadOf GIT_CONFIG_VALUE_0=$QS_UPSTREAM)"
+	fi
 	if [[ ! -d $HOME/.local/state/quickshell/.venv ]]; then
 		warn "Quickshell's Python venv (~/.local/state/quickshell/.venv) is missing; end-4's installer creates it."
 	fi
@@ -675,7 +680,19 @@ cmd_sync() {
 }
 
 # ── install ─────────────────────────────────────────────────────────────────
-run_end4_setup() { (cd "$END4_DIR" && ./setup "$@"); }
+QS_UPSTREAM=https://git.outfoxxed.me/quickshell/quickshell
+QS_MIRROR=https://github.com/quickshell-mirror/quickshell
+
+run_end4_setup() {
+	# end-4 builds Quickshell from git.outfoxxed.me, which is sometimes down (502).
+	# If it is, point git at the official GitHub mirror for this run only:
+	# GIT_CONFIG_* env vars reach makepkg's git calls and touch no files.
+	if ! timeout 20 git ls-remote "$QS_UPSTREAM.git" HEAD >/dev/null 2>&1; then
+		warn "$QS_UPSTREAM is unreachable; building Quickshell from $QS_MIRROR"
+		export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="url.$QS_MIRROR.insteadOf" GIT_CONFIG_VALUE_0="$QS_UPSTREAM"
+	fi
+	(cd "$END4_DIR" && ./setup "$@")
+}
 
 cmd_install() {
 	local skip_end4=0 update=0
