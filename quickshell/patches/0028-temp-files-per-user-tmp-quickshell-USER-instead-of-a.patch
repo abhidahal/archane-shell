@@ -1,0 +1,150 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: razorchained <shresthaanish986@gmail.com>
+Date: Wed, 9 Dec 2026 22:03:14 +0545
+Subject: [PATCH 28/34] temp files: per-user /tmp/quickshell-$USER instead of a
+ shared /tmp/quickshell (fixes empty screenshots, AI temp files for the second
+ user)
+
+
+diff --git a/modules/common/Directories.qml b/modules/common/Directories.qml
+index 7d55d619..86c74a18 100644
+--- a/modules/common/Directories.qml
++++ b/modules/common/Directories.qml
+@@ -25,7 +25,11 @@ Singleton {
+     property string scriptPath: Quickshell.shellPath("scripts")
+     property string favicons: FileUtils.trimFileProtocol(`${Directories.cache}/media/favicons`)
+     property string coverArt: FileUtils.trimFileProtocol(`${Directories.cache}/media/coverart`)
+-    property string tempImages: "/tmp/quickshell/media/images"
++    // archane: per-user temp root. A shared /tmp/quickshell is owned by whichever
++    // account created it first, which broke screenshots, AI chat etc. for every
++    // other user on the machine (files came out empty or never got written).
++    readonly property string userTemp: `/tmp/quickshell-${Quickshell.env("USER") || "user"}`
++    property string tempImages: `${userTemp}/media/images`
+     property string booruPreviews: FileUtils.trimFileProtocol(`${Directories.cache}/media/boorus`)
+     property string booruDownloads: FileUtils.trimFileProtocol(Directories.pictures  + "/homework")
+     property string booruDownloadsNsfw: FileUtils.trimFileProtocol(Directories.pictures + "/homework/🌶️")
+@@ -45,8 +49,8 @@ Singleton {
+     property string devReviewsConfig: FileUtils.trimFileProtocol(`${Directories.shellConfig}/dev-reviews.json`) // archane
+     property string generatedMaterialThemePath: FileUtils.trimFileProtocol(`${Directories.state}/user/generated/colors.json`)
+     property string generatedWallpaperCategoryPath: FileUtils.trimFileProtocol(`${Directories.state}/user/generated/wallpaper/category.txt`)
+-    property string cliphistDecode: FileUtils.trimFileProtocol(`/tmp/quickshell/media/cliphist`)
+-    property string screenshotTemp: "/tmp/quickshell/media/screenshot"
++    property string cliphistDecode: FileUtils.trimFileProtocol(`${userTemp}/media/cliphist`)
++    property string screenshotTemp: `${userTemp}/media/screenshot`
+     property string wallpaperSwitchScriptPath: FileUtils.trimFileProtocol(`${Directories.scriptPath}/colors/switchwall.sh`)
+     property string defaultAiPrompts: Quickshell.shellPath("defaults/ai/prompts")
+     property string userAiPrompts: FileUtils.trimFileProtocol(`${Directories.shellConfig}/ai/prompts`)
+diff --git a/scripts/ai/gemini-categorize-wallpaper.sh b/scripts/ai/gemini-categorize-wallpaper.sh
+index 62bb1298..e07fd86f 100755
+--- a/scripts/ai/gemini-categorize-wallpaper.sh
++++ b/scripts/ai/gemini-categorize-wallpaper.sh
+@@ -11,7 +11,7 @@ SOURCE_IMG_PATH="$1"
+ MODEL="${2:-${GEMINI_WALLPAPER_MODEL:-gemini-2.5-flash}}" # We use the flash variant so it's fast
+ WALLPAPER_NAME="$(basename "$SOURCE_IMG_PATH")"
+ PROMPT="${3:-${GEMINI_WALLPAPER_PROMPT:-Categorize the wallpaper. Its file name is $WALLPAPER_NAME}}"
+-RESIZED_IMG_PATH="/tmp/quickshell/ai/wallpaper.jpg"
++RESIZED_IMG_PATH="/tmp/quickshell-$USER/ai/wallpaper.jpg" # archane: per-user
+ 
+ # Resize image for speed
+ mkdir -p "$(dirname "$RESIZED_IMG_PATH")"
+diff --git a/scripts/ai/prepare-openai-payload.py b/scripts/ai/prepare-openai-payload.py
+index 5f5dd1af..ee6d1d0f 100755
+--- a/scripts/ai/prepare-openai-payload.py
++++ b/scripts/ai/prepare-openai-payload.py
+@@ -11,8 +11,9 @@ from PIL import Image
+ MAX_DIMENSION = 4096
+ 
+ def convert_svg_to_png(svg_path):
+-    os.makedirs("/tmp/quickshell/ai", exist_ok=True)
+-    png_path = f"/tmp/quickshell/ai/converted_{os.path.basename(svg_path)}.png"
++    tmp_dir = f"/tmp/quickshell-{os.environ.get('USER', 'user')}/ai"  # archane: per-user
++    os.makedirs(tmp_dir, exist_ok=True)
++    png_path = f"{tmp_dir}/converted_{os.path.basename(svg_path)}.png"
+     try:
+         subprocess.run(
+             ["rsvg-convert", "-a", "-w", "2048", svg_path, "-o", png_path],
+diff --git a/scripts/images/find_regions.py b/scripts/images/find_regions.py
+index fe68a4db..97c85e0b 100755
+--- a/scripts/images/find_regions.py
++++ b/scripts/images/find_regions.py
+@@ -4,9 +4,10 @@ import argparse
+ import cv2
+ import json
+ import numpy as np
++import os
+ import sys
+ 
+-DEFAULT_IMAGE_PATH = '/tmp/quickshell/media/screenshot/image'
++DEFAULT_IMAGE_PATH = f"/tmp/quickshell-{os.environ.get('USER', 'user')}/media/screenshot/image"  # archane: per-user
+ 
+ def iou(boxA, boxB):
+     # Compute intersection over union for two boxes
+diff --git a/services/Ai.qml b/services/Ai.qml
+index 258c1f8f..08dd5b3e 100644
+--- a/services/Ai.qml
++++ b/services/Ai.qml
+@@ -338,7 +338,7 @@ Singleton {
+         }
+     }
+ 
+-    property string requestScriptFilePath: "/tmp/quickshell/ai/request.sh"
++    property string requestScriptFilePath: `${Directories.userTemp}/ai/request.sh` // archane: per-user
+     property string pendingFilePath: ""
+ 
+     Component.onCompleted: {
+diff --git a/services/Brightness.qml b/services/Brightness.qml
+index c5f11f30..953a1d6e 100644
+--- a/services/Brightness.qml
++++ b/services/Brightness.qml
+@@ -186,7 +186,7 @@ Singleton {
+     // Anti-flashbang
+     property int workspaceAnimationDelay: 500
+     property int contentSwitchDelay: 30
+-    property string screenshotDir: "/tmp/quickshell/brightness/antiflashbang"
++    property string screenshotDir: `${Directories.userTemp}/brightness/antiflashbang` // archane: per-user
+     function brightnessMultiplierForLightness(x: real): real {
+         // I hand picked some values and fitted an exponential curve for this
+         // 6.600135 + 216.360356 * e^(-0.0811129189x)
+diff --git a/services/ai/GeminiApiStrategy.qml b/services/ai/GeminiApiStrategy.qml
+index 9f04f636..52a87664 100644
+--- a/services/ai/GeminiApiStrategy.qml
++++ b/services/ai/GeminiApiStrategy.qml
+@@ -207,8 +207,8 @@ ApiStrategy {
+         content += `IMAGE_PATH='${CF.StringUtils.shellSingleQuoteEscape(trimmedFilePath)}'\n`;
+         content += `${fileMimeTypeVarName}=$(file -b --mime-type "$IMAGE_PATH")\n`;
+         content += 'NUM_BYTES=$(wc -c < "${IMAGE_PATH}")\n';
+-        content += 'tmp_header_file="/tmp/quickshell/ai/upload-header.tmp"\n';
+-        content += 'tmp_file_info_file="/tmp/quickshell/ai/file-info.json.tmp"\n';
++        content += 'tmp_header_file="/tmp/quickshell-$USER/ai/upload-header.tmp"\n';
++        content += 'tmp_file_info_file="/tmp/quickshell-$USER/ai/file-info.json.tmp"\n';
+ 
+         // Initial resumable request defining metadata.
+         // The upload url is in the response headers dump them to a file.
+diff --git a/services/ai/OpenAiApiStrategy.qml b/services/ai/OpenAiApiStrategy.qml
+index b010094a..87ac4877 100644
+--- a/services/ai/OpenAiApiStrategy.qml
++++ b/services/ai/OpenAiApiStrategy.qml
+@@ -68,7 +68,7 @@ ApiStrategy {
+     }
+ 
+     function buildScriptFileSetup(filePath) {
+-        return "mkdir -p /tmp/quickshell/ai\n";
++        return "mkdir -p /tmp/quickshell-$USER/ai\n";
+     }
+ 
+     function finalizeScriptContent(scriptContent: string): string {
+@@ -95,11 +95,11 @@ ApiStrategy {
+ 
+         let res = "";
+         res += prefixBeforeCurl;
+-        res += `cat << 'QUICKSHELL_AI_PAYLOAD_EOF' > /tmp/quickshell/ai/payload_template.json\n`;
++        res += `cat << 'QUICKSHELL_AI_PAYLOAD_EOF' > /tmp/quickshell-$USER/ai/payload_template.json\n`;
+         res += `${jsonPayload}\n`;
+         res += `QUICKSHELL_AI_PAYLOAD_EOF\n\n`;
+-        res += `python3 '${pythonScriptPath}' /tmp/quickshell/ai/payload_template.json /tmp/quickshell/ai/payload.json\n\n`;
+-        res += `${curlCmd} --data-binary "@/tmp/quickshell/ai/payload.json"\n`;
++        res += `python3 '${pythonScriptPath}' /tmp/quickshell-$USER/ai/payload_template.json /tmp/quickshell-$USER/ai/payload.json\n\n`;
++        res += `${curlCmd} --data-binary "@/tmp/quickshell-$USER/ai/payload.json"\n`;
+         return res;
+     }
+ 

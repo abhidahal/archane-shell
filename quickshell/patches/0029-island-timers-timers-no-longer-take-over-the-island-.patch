@@ -1,0 +1,55 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: razorchained <shresthaanish986@gmail.com>
+Date: Wed, 9 Dec 2026 22:13:40 +0545
+Subject: [PATCH 29/34] island + timers: timers no longer take over the island
+ (boxes beside the time instead); timer card tabs are icon-only with a title
+
+
+diff --git a/modules/ii/bar/DynamicIsland.qml b/modules/ii/bar/DynamicIsland.qml
+index 33ea1fd6..b83d9f27 100644
+--- a/modules/ii/bar/DynamicIsland.qml
++++ b/modules/ii/bar/DynamicIsland.qml
+@@ -210,7 +210,8 @@ Item {
+         // archane: no notification view on the island; the center notch shows new notifications
+         { id: "battery",      active: root.batteryAlertActive,          component: batteryComponent,      width: root.batteryWidth },
+         { id: "recording",    active: root.isRecording,                 component: recordingComponent,    width: root.recordingWidth },
+-        { id: "timer",        active: root.hasActiveTimer,              component: timerComponent,        width: root.timerWidth },
++        // archane: timers no longer take the island over; they sit in their own boxes beside the time (DiClock)
++        { id: "timer",        active: false,                            component: timerComponent,        width: root.timerWidth },
+         { id: "osd",          active: GlobalStates.osdVolumeOpen,       component: osdComponent,          width: root.osdWidth },
+         // archane: media no longer replaces the clock; it peeks on hover or track change
+         { id: "media",        active: root.hasMedia && root.mediaTrackInfoVisible, component: mediaComponent,   width: root.mediaWidth },
+diff --git a/modules/ii/sidebarRight/pomodoro/PomodoroWidget.qml b/modules/ii/sidebarRight/pomodoro/PomodoroWidget.qml
+index 0597975e..99f9d9a5 100644
+--- a/modules/ii/sidebarRight/pomodoro/PomodoroWidget.qml
++++ b/modules/ii/sidebarRight/pomodoro/PomodoroWidget.qml
+@@ -56,16 +56,27 @@ Item {
+ 
+             Repeater {
+                 model: root.tabButtonList
++                // archane: icon-only tabs; the name shows as the title below
+                 delegate: SecondaryTabButton {
+-                    buttonText: modelData.name
++                    buttonText: ""
+                     buttonIcon: modelData.icon
+                 }
+             }
+         }
+ 
++        // archane: title of the current timer
++        StyledText {
++            Layout.topMargin: 10
++            Layout.leftMargin: 16
++            text: root.tabButtonList[tabBar.currentIndex]?.name ?? ""
++            font.pixelSize: Appearance.font.pixelSize.larger
++            font.weight: Font.DemiBold
++            color: Appearance.colors.colOnLayer1
++        }
++
+         SwipeView {
+             id: swipeView
+-            Layout.topMargin: 10
++            Layout.topMargin: 4
+             Layout.fillWidth: true
+             Layout.fillHeight: true
+             spacing: 10

@@ -24,7 +24,12 @@ hl.env("QT_QPA_PLATFORM", "wayland;xcb")
 hl.env("QT_QPA_PLATFORMTHEME", "kde")
 hl.env("XDG_MENU_PREFIX", "plasma-")
 
--- Virtual environment (this fork uses ARCHANE_VIRTUAL_ENV)
+-- Python virtual environment for the shell's scripts (wallpaper colours,
+-- Material You palette, etc.). The shell (end4-pC base) reads
+-- ILLOGICAL_IMPULSE_VIRTUAL_ENV; without it the colour generator wrote an empty
+-- material_colors.scss and kitty/terminal themes kept their $placeholders.
+-- ARCHANE_VIRTUAL_ENV is the old archane name, kept for older scripts.
+hl.env("ILLOGICAL_IMPULSE_VIRTUAL_ENV", home_dir .. "/.local/state/quickshell/.venv")
 hl.env("ARCHANE_VIRTUAL_ENV", home_dir .. "/.local/state/quickshell/.venv")
 
 -- Preferred applications. Simple binary names so `$TERMINAL` etc. remain usable

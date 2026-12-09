@@ -67,6 +67,8 @@ hl.cheat.bind(
 	"Fuzzy file picker (git repo, or ~ fallback)"
 )
 hl.cheat.bind("CTRL + SUPER + D", hl.dsp.global("quickshell:dockerOpen"), "Docker/Podman container picker")
+hl.cheat.bind("SUPER + G", hl.dsp.exec_cmd("qs -c archane ipc call notch toggle reviews"), "Toggle GitHub PR reviews")
+hl.cheat.bind("SUPER + ALT + N", hl.dsp.exec_cmd("qs -c archane ipc call notch notifications"), "Toggle notification list")
 hl.cheat.bind("CTRL + SUPER + Semicolon", hl.dsp.exec_cmd(hyprScripts .. "/snippet-expander.sh"), "Snippet expander")
 
 -- Quake-style dropdown kitty. First press launches it; subsequent presses toggle visibility.

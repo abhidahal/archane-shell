@@ -247,8 +247,17 @@ def main():
                   "vaultReviewsDir": os.path.expanduser("~/Documents/Work/Reviews")}
     now = datetime.datetime.now(datetime.timezone.utc)
     queue = build_queue(config, now)
-    os.makedirs("/tmp/quickshell/dev", exist_ok=True)
-    json.dump(queue, open("/tmp/quickshell/dev/reviews.json", "w"))
+    # Debug copy of the queue. Per-user: a shared /tmp path is owned by whichever
+    # user wrote it first, and the crash that caused for everyone else showed
+    # up as "GitHub unavailable". Best effort - stdout is what the shell reads.
+    try:
+        cache_dir = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or
+                                 f"/tmp/quickshell-{os.getuid()}", "quickshell", "dev")
+        os.makedirs(cache_dir, exist_ok=True)
+        with open(os.path.join(cache_dir, "reviews.json"), "w") as fh:
+            json.dump(queue, fh)
+    except OSError:
+        pass
     json.dump(queue, sys.stdout)
 
 

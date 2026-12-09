@@ -131,7 +131,7 @@ Item {
         // ── Timer ───────────────────────────────────────────────────────
         DashboardCard {
             Layout.fillHeight: true
-            Layout.preferredWidth: 280
+            Layout.preferredWidth: 340 // fits Pomodoro / Stopwatch / Countdown tabs
             pager: root.pager
             staggerMs: root.staggerMs
             animIndex: root.tools.length + 1

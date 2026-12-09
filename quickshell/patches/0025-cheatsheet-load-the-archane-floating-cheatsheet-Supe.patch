@@ -1,0 +1,27 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: razorchained <shresthaanish986@gmail.com>
+Date: Wed, 9 Dec 2026 20:46:30 +0545
+Subject: [PATCH 25/34] cheatsheet: load the archane floating cheatsheet
+ (Super+/)
+
+
+diff --git a/panelFamilies/IllogicalImpulseFamily.qml b/panelFamilies/IllogicalImpulseFamily.qml
+index d62ec1d6..c14cbff8 100644
+--- a/panelFamilies/IllogicalImpulseFamily.qml
++++ b/panelFamilies/IllogicalImpulseFamily.qml
+@@ -30,6 +30,7 @@ import qs.modules.ii.frame
+ import qs.modules.ii.pinBoard // archane
+ import qs.modules.ii.picker // archane
+ import qs.modules.ii.notch // archane
++import qs.modules.ii.cheatsheet // archane
+ 
+ Scope {
+     PanelLoader { extraCondition: !Config.options.bar.vertical; component: Bar {} }
+@@ -48,6 +49,7 @@ Scope {
+     PanelLoader { component: ScreenCorners {} }
+     PanelLoader { component: ScreenTranslator {} }
+     PanelLoader { component: SessionScreen {} }
++    PanelLoader { component: Cheatsheet {} } // archane: floating cheatsheet (Super+/)
+     PanelLoader { component: SidebarLeft {} }
+     PanelLoader { component: SidebarRight {} }
+     PanelLoader { extraCondition: Config.options.bar.vertical; component: VerticalBar {} }

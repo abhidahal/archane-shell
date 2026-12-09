@@ -1,0 +1,108 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: razorchained <shresthaanish986@gmail.com>
+Date: Wed, 9 Dec 2026 22:49:37 +0545
+Subject: [PATCH 32/34] island: track-change popup shows the waveform on the
+ left (dots or wave), art and title after it
+
+
+diff --git a/modules/ii/bar/DiMedia.qml b/modules/ii/bar/DiMedia.qml
+index 1a8a74ea..82b67423 100644
+--- a/modules/ii/bar/DiMedia.qml
++++ b/modules/ii/bar/DiMedia.qml
+@@ -13,6 +13,10 @@ Item {
+     required property Item di
+     anchors.fill: parent
+ 
++    // archane: the waveform (dots or wave, per Settings) leads on the left
++    readonly property Item waveItem: visualizerCanvas.visible ? visualizerCanvas : islandVisualizer
++    readonly property bool waveShown: visualizerCanvas.visible || islandVisualizer.visible
++
+     Rectangle {
+         id: mediaMask
+         anchors.fill: parent
+@@ -32,9 +36,10 @@ Item {
+             id: artMask
+             width: root.isMaterial ? root.pillHeight : root.pillHeight - 8
+             height: root.isMaterial ? root.pillHeight : root.pillHeight - 8
++            // archane: the waveform leads on the left, then the album art
+             anchors {
+-                left: parent.left
+-                leftMargin: root.isMaterial ? 0 : 4
++                left: diMediaRoot.waveShown ? diMediaRoot.waveItem.right : parent.left
++                leftMargin: diMediaRoot.waveShown ? 8 : (root.isMaterial ? 0 : 4)
+                 verticalCenter: parent.verticalCenter
+             }
+             radius: root.isMaterial ? Appearance.rounding?.full : Appearance.rounding?.small ?? 8
+@@ -88,9 +93,7 @@ Item {
+                 left: artMask.right
+                 leftMargin: 8
+                 verticalCenter: parent.verticalCenter
+-                right: mediaControlsRow.visible ? mediaControlsRow.left
+-                    : (visualizerCanvas.visible ? visualizerCanvas.left
+-                    : (islandVisualizer.visible ? islandVisualizer.left : parent.right))
++                right: mediaControlsRow.visible ? mediaControlsRow.left : parent.right
+                 rightMargin: 8
+             }
+             spacing: root.isMaterial ? -2 : -4
+@@ -123,13 +126,12 @@ Item {
+ 
+             readonly property real widestLineWidth: Math.max(trackTitleMetrics.implicitWidth, trackArtistMetrics.implicitWidth)
+ 
+-            readonly property real computedContentWidth: artMask.width
++            readonly property real computedContentWidth: (diMediaRoot.waveShown ? 12 + diMediaRoot.waveItem.width + 8 : 0)
++                + artMask.width
+                 + (root.isMaterial ? 14 : 8)
+                 + trackInfoColumn.widestLineWidth
+                 + 12
+-                + (mediaControlsRow.visible ? mediaControlsRow.implicitWidth
+-                    : (visualizerCanvas.visible ? visualizerCanvas.width
+-                    : (islandVisualizer.visible ? islandVisualizer.width : 0)))
++                + (mediaControlsRow.visible ? mediaControlsRow.implicitWidth : 0)
+                 + (root.isMaterial ? 0 : 4)
+                 + 10
+ 
+@@ -140,8 +142,8 @@ Item {
+         WaveVisualizer {
+             id: visualizerCanvas
+             anchors {
+-                right: mediaControlsRow.visible ? mediaControlsRow.left : parent.right
+-                rightMargin: mediaControlsRow.visible ? 6 : 10
++                left: parent.left
++                leftMargin: 12
+                 verticalCenter: parent.verticalCenter
+             }
+             width: root.isMaterial ? 60 : 50
+@@ -157,8 +159,8 @@ Item {
+         Visualizer {
+             id: islandVisualizer
+             anchors {
+-                right: parent.right
+-                rightMargin: 10
++                left: parent.left
++                leftMargin: 12
+                 verticalCenter: parent.verticalCenter
+             }
+             height: root.isMaterial ? root.pillHeight * 1.5 : root.pillHeight * 0.85
+@@ -169,8 +171,7 @@ Item {
+             dotSpacing: 3
+             maxBarHeight: root.isMaterial ? root.pillHeight * 1.5 : root.pillHeight * 0.85
+             barColor: Appearance.colors.colOnLayer0
+-            visible: !Config.options.bar.dynamicIsland.showMediaControls
+-                && Config.options.bar.dynamicIsland.visualizerStyle === "dots"
++            visible: Config.options.bar.dynamicIsland.visualizerStyle === "dots"
+         }
+ 
+         RowLayout {
+diff --git a/modules/ii/bar/DynamicIsland.qml b/modules/ii/bar/DynamicIsland.qml
+index 754914aa..46d9764f 100644
+--- a/modules/ii/bar/DynamicIsland.qml
++++ b/modules/ii/bar/DynamicIsland.qml
+@@ -21,7 +21,7 @@ Item {
+     property real idleTextContentWidth: 0
+     readonly property real idleWidth: Math.max(root.idleCollapsedWidth, root.idleTextContentWidth)
+     readonly property real mediaCollapsedWidth: 140
+-    readonly property real mediaExpandedWidthCap: 220
++    readonly property real mediaExpandedWidthCap: 270 // archane: room for the waveform on the left
+     property real mediaTextContentWidth: 0
+     property bool mediaTrackInfoVisible: mediaHoverHandler.hovered || mediaTrackChangeTimer.running
+     readonly property real mediaExpandedWidth: Math.min(root.mediaExpandedWidthCap, root.mediaTextContentWidth)

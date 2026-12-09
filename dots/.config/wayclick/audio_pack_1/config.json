@@ -1,0 +1,15 @@
+{
+ "defaults": [
+  "key1.wav",
+  "key2.wav",
+  "key3.wav",
+  "key4.wav",
+  "key5.wav"
+ ],
+ "mappings": {
+  "57": "space.wav",
+  "28": "enter.wav",
+  "96": "enter.wav",
+  "14": "backspace.wav"
+ }
+}

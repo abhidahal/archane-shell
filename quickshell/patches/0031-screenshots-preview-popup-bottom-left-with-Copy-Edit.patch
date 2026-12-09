@@ -1,0 +1,90 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: razorchained <shresthaanish986@gmail.com>
+Date: Wed, 9 Dec 2026 22:28:45 +0545
+Subject: [PATCH 31/34] screenshots: preview popup (bottom-left) with Copy /
+ Edit / Done / Delete, acting on the saved file
+
+
+diff --git a/modules/common/utils/ScreenshotAction.qml b/modules/common/utils/ScreenshotAction.qml
+index 81c1cc5b..8992bb17 100644
+--- a/modules/common/utils/ScreenshotAction.qml
++++ b/modules/common/utils/ScreenshotAction.qml
+@@ -25,7 +25,10 @@ Singleton {
+     property string imageSearchEngineBaseUrl: Config.options.search.imageSearch.imageSearchEngineBaseUrl
+     property string fileUploadApiEndpoint: "https://uguu.se/upload"
+ 
+-    function getCommand(x, y, width, height, screenshotPath, action, saveDir = "", systemAudio = false, microphone = false) {
++    // archane: outPath - when set, a Copy writes the crop to this file (the saved
++    // screenshot, or a temp copy) and copies it from there, so the preview popup
++    // can show / edit / delete that exact file.
++    function getCommand(x, y, width, height, screenshotPath, action, saveDir = "", systemAudio = false, microphone = false, outPath = "") {
+         // Set command for action
+         const rx = Math.round(x);
+         const ry = Math.round(y);
+@@ -44,6 +47,10 @@ Singleton {
+         const annotationCommand = `${Config.options.regionSelector.annotation.useSatty ? "satty" : "swappy"} -f -`;
+         switch (action) {
+             case ScreenshotAction.Action.Copy:
++                if (outPath !== "") {
++                    const out = StringUtils.shellSingleQuoteEscape(outPath)
++                    return ["bash", "-c", `mkdir -p "$(dirname '${out}')" && ${cropBase} '${out}' && wl-copy --type image/png < '${out}' && ${cleanup}`]
++                }
+                 if (saveDir === "") {
+                     // not saving the screenshot, just copy to clipboard
+                     return ["bash", "-c", `${cropToStdout} | wl-copy && ${cleanup}`]
+diff --git a/modules/ii/regionSelector/RegionSelection.qml b/modules/ii/regionSelector/RegionSelection.qml
+index aa11b1cf..7a5dab93 100644
+--- a/modules/ii/regionSelector/RegionSelection.qml
++++ b/modules/ii/regionSelector/RegionSelection.qml
+@@ -296,6 +296,13 @@ PanelWindow {
+         const screenshotDir = Config.options.screenSnip.savePath !== "" ? //
+             Config.options.screenSnip.savePath : "";
+         var screenshotAction = root.getScreenshotAction();
++        // archane: plain screenshots go to a known file (the saved one, or a temp
++        // copy when no save folder is set) and show the preview popup for it.
++        const wantsPreview = screenshotAction === ScreenshotAction.Action.Copy
++        const outPath = !wantsPreview ? ""
++            : screenshotDir !== ""
++                ? `${screenshotDir}/screenshot-${Qt.formatDateTime(new Date(), "yyyy-MM-dd_HH.mm.ss")}.png`
++                : `${root.screenshotDir}/preview-${root.screen.name}-${Date.now()}.png`
+         const command = ScreenshotAction.getCommand(
+             root.regionX * root.monitorScale, //
+             root.regionY * root.monitorScale, //
+@@ -305,9 +312,12 @@ PanelWindow {
+             screenshotAction, //
+             screenshotDir, //
+             Config.options.screenRecord.systemAudio, //
+-            Config.options.screenRecord.microphone
++            Config.options.screenRecord.microphone,
++            outPath
+         )
+         Quickshell.execDetached(command);
++        // The selector closes right away; the singleton owns the short delay.
++        if (outPath !== "") ScreenshotPreview.show(outPath, root.screen.name, 400)
+         if (root.action == RegionSelection.SnipAction.Record || root.action == RegionSelection.SnipAction.RecordWithSound) {
+             root.phase = RegionSelection.Phase.Post
+             root.selectionMode = RegionSelection.SelectionMode.RectCorners
+diff --git a/modules/ii/regionSelector/RegionSelector.qml b/modules/ii/regionSelector/RegionSelector.qml
+index 7745bcaa..889c73b6 100644
+--- a/modules/ii/regionSelector/RegionSelector.qml
++++ b/modules/ii/regionSelector/RegionSelector.qml
+@@ -33,6 +33,19 @@ Scope {
+         }
+     }
+ 
++    // archane: screenshot preview popup (bottom-left of each screen)
++    Variants {
++        model: Quickshell.screens
++        delegate: Loader {
++            id: previewOverlayLoader
++            required property var modelData
++            active: true
++            sourceComponent: ScreenshotPreviewOverlay {
++                targetScreen: previewOverlayLoader.modelData
++            }
++        }
++    }
++
+     function screenshot() {
+         if (Persistent.states.record.enable) {
+             const saveDir = Config.options.screenSnip.savePath !== "" ? Config.options.screenSnip.savePath : "";

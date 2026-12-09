@@ -117,7 +117,6 @@ hl.cheat.bind(
 	hl.dsp.exec_cmd("qs -p $HOME/.config/quickshell/$qsConfig/welcome.qml"),
 	"Launch welcome app"
 )
-hl.cheat.bind("XF86Presentation", hl.dsp.global("quickshell:panelFamilyCycle"), "Cycle panel family")
 
 -- ═══════════════════════════════════════════════════════════════════════════
 -- Utilities
@@ -535,15 +534,6 @@ hl.cheat.bind(
 	"Terminal"
 )
 
-hl.cheat.bind(
-	"ALT + P",
-	hl.dsp.exec_cmd([[
-    title=$(hyprctl activewindow -j | jq -r '.title | sub(" — .*"; "")')
-    selector_args=$(printf -- '--search=%q' "$title")
-    rofi-rbw  --selector-args="$selector_args"
-  ]]),
-	"password"
-)
 -- Absolute path on purpose: huly is an AppImage in ~/.local/bin, which is not
 -- on the PATH Hyprland hands to exec'd children (see env.lua).
 hl.cheat.bind(

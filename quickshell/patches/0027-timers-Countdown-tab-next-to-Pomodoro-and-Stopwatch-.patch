@@ -1,0 +1,47 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: razorchained <shresthaanish986@gmail.com>
+Date: Wed, 9 Dec 2026 21:59:57 +0545
+Subject: [PATCH 27/34] timers: Countdown tab next to Pomodoro and Stopwatch
+ (Space/R work on it)
+
+
+diff --git a/modules/ii/sidebarRight/pomodoro/PomodoroWidget.qml b/modules/ii/sidebarRight/pomodoro/PomodoroWidget.qml
+index a62a9616..0597975e 100644
+--- a/modules/ii/sidebarRight/pomodoro/PomodoroWidget.qml
++++ b/modules/ii/sidebarRight/pomodoro/PomodoroWidget.qml
+@@ -9,7 +9,8 @@ Item {
+     id: root
+     property var tabButtonList: [
+         {"name": Translation.tr("Pomodoro"), "icon": "search_activity"},
+-        {"name": Translation.tr("Stopwatch"), "icon": "timer"}
++        {"name": Translation.tr("Stopwatch"), "icon": "timer"},
++        {"name": Translation.tr("Countdown"), "icon": "hourglass_top"} // archane
+     ]
+ 
+     // These are keybinds for stopwatch and pomodoro
+@@ -24,6 +25,8 @@ Item {
+         } else if (event.key === Qt.Key_Space || event.key === Qt.Key_S) { // Pause/resume with Space or S
+             if (tabBar.currentIndex === 0) {
+                 TimerService.togglePomodoro()
++            } else if (tabBar.currentIndex === 2) {
++                TimerService.toggleCountdown()
+             } else {
+                 TimerService.toggleStopwatch()
+             }
+@@ -31,6 +34,8 @@ Item {
+         } else if (event.key === Qt.Key_R) { // Reset with R
+             if (tabBar.currentIndex === 0) {
+                 TimerService.resetPomodoro()
++            } else if (tabBar.currentIndex === 2) {
++                TimerService.resetCountdown()
+             } else {
+                 TimerService.stopwatchReset()
+             }
+@@ -70,6 +75,7 @@ Item {
+             // Tabs
+             PomodoroTimer {}
+             Stopwatch {}
++            CountdownTimer {} // archane
+         }
+     }
+ }

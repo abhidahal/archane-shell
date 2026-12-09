@@ -485,12 +485,80 @@ post_acer() {
 	rm -rf "$build"
 }
 
+# Packages archane's own features use that end-4's installer doesn't bring in.
+ARCHANE_PACKAGES=(
+	tmux            # Alt+Return terminal (tmux session), Ctrl+Super+T tmux picker
+	github-cli      # PR reviews (notch PRs tab, Super+G)
+	docker          # container picker (Ctrl+Super+D) + island Docker icon
+	satty           # screenshot editor option
+	grim            # screen capture
+	ffmpeg          # recording / wallpaper thumbnails
+	easyeffects     # audio effects toggle
+)
+ARCHANE_AUR_PACKAGES=(
+	gradia          # screenshot preview "Edit"
+	zen-browser-bin # Alt+B browser
+)
+
+post_packages() {
+	local p missing=() missing_aur=()
+	for p in "${ARCHANE_PACKAGES[@]}"; do pacman -Qq "$p" >/dev/null 2>&1 || missing+=("$p"); done
+	for p in "${ARCHANE_AUR_PACKAGES[@]}"; do pacman -Qq "$p" >/dev/null 2>&1 || missing_aur+=("$p"); done
+	if ((${#missing[@]} + ${#missing_aur[@]} == 0)); then ok "archane feature packages already installed"; return; fi
+	if ((${#missing[@]})) && ask "Install packages archane features use: ${missing[*]}?"; then
+		sudo pacman -S --needed --noconfirm "${missing[@]}" || warn "Some packages failed to install: ${missing[*]}"
+	fi
+	if ((${#missing_aur[@]})); then
+		local aur=""
+		command -v yay >/dev/null && aur=yay
+		[[ -z $aur ]] && command -v paru >/dev/null && aur=paru
+		if [[ -z $aur ]]; then
+			warn "No AUR helper (yay/paru); install later: ${missing_aur[*]}"
+		elif ask "Install AUR packages: ${missing_aur[*]}?"; then
+			"$aur" -S --needed --noconfirm "${missing_aur[@]}" || warn "Some AUR packages failed: ${missing_aur[*]}"
+		fi
+	fi
+}
+
+post_docker() { # the container picker and island icon need access to the daemon
+	command -v docker >/dev/null || return 0
+	if ! systemctl is-enabled --quiet docker.service 2>/dev/null; then
+		ask "Enable and start the Docker service?" && sudo systemctl enable --now docker.service
+	fi
+	if id -nG "$USER" | tr ' ' '\n' | grep -qx docker; then
+		ok "You're in the docker group"
+	elif ask "Add $USER to the docker group (container picker; root-equivalent access to Docker)?"; then
+		sudo usermod -aG docker "$USER" && info "Docker group added - takes effect after you log out and back in"
+	fi
+}
+
+post_wayclick() { # keyboard click sounds (Super+K): build the player once
+	local script="$QS_TARGET/scripts/keyboard/wayclick.sh"
+	if [[ -f $HOME/contained_apps/uv/wayclick/.build_marker_v10 ]]; then
+		ok "Keyboard click sounds already set up"
+		return
+	fi
+	[[ -x $script ]] || { warn "wayclick.sh not found in the built shell; skipping keyboard click sounds"; return; }
+	# The script only builds in a terminal; it installs any missing packages and
+	# offers to add you to the 'input' group itself (both need sudo).
+	[[ -t 0 ]] || { warn "Keyboard click sounds: skipped (not a terminal). Run later: $script --setup"; return; }
+	info "Setting up keyboard click sounds (Super+K)"
+	if "$script" --setup; then
+		ok "Keyboard click sounds ready (sound pack: ~/.config/wayclick/audio_pack_1)"
+	else
+		warn "Keyboard click setup failed; run again later: $script --setup"
+	fi
+}
+
 cmd_post_install() {
 	info "Post-install"
 	post_nvim
 	post_tpm
 	post_npm
 	post_acer
+	post_packages
+	post_docker
+	post_wayclick
 }
 
 finished_banner() {
@@ -661,7 +729,7 @@ cmd_help() {
 	  hypr status|verify              show the active config / run Hyprland --verify-config
 	  dots [install|pull]             copy dots/ into \$HOME, or pull live edits back into dots/
 	  zsh                             install/update oh-my-zsh + plugins, set zsh as login shell
-	  post-install                    nvim config, tmux plugins, npm tools, Acer Predator driver (skips what's done)
+	  post-install                    nvim config, tmux plugins, npm tools, Acer Predator driver, feature packages, docker group, keyboard click sounds (skips what's done)
 	  build [--dry-run] [--to DIR]    compose end4-pC + patches + overlay → ~/.config/quickshell/archane
 	  edit / save                     edit pC files as commits / export them to quickshell/patches/
 	  sync [pc|end4|all] [REF]        move upstream pins forward (pc: rebases your patches)

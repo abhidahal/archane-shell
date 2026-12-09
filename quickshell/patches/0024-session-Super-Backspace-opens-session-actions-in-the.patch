@@ -1,0 +1,68 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: razorchained <shresthaanish986@gmail.com>
+Date: Wed, 9 Dec 2026 20:04:51 +0545
+Subject: [PATCH 24/34] session: Super+Backspace opens session actions in the
+ center notch (all actions, arrow keys)
+
+
+diff --git a/GlobalStates.qml b/GlobalStates.qml
+index 9b5675e9..ebe6558f 100644
+--- a/GlobalStates.qml
++++ b/GlobalStates.qml
+@@ -70,6 +70,7 @@ Singleton {
+         return root.frameHover[`${screenName}:${side}`] ?? false;
+     }
+     property bool diSessionOpen: false
++    property bool notchSessionOpen: false // archane: session actions in the center notch
+     property bool pinBoardOpen: false // archane: pin board
+     property bool snippetEditorOpen: false // archane: snippets
+     property bool startupLockPending: true
+diff --git a/modules/ii/bar/BarContent.qml b/modules/ii/bar/BarContent.qml
+index 5c533416..b436dfa1 100644
+--- a/modules/ii/bar/BarContent.qml
++++ b/modules/ii/bar/BarContent.qml
+@@ -101,6 +101,7 @@ Item {
+             Notifications.timeoutAll()
+         root.centerNotificationPanelMode = ""
+         GlobalStates.notchOpen = false
++        GlobalStates.notchSessionOpen = false
+         if (GlobalStates.pickerOpen) GlobalStates.pickerController?.cancel() // answer the waiting pick.sh
+     }
+ 
+@@ -110,6 +111,7 @@ Item {
+         sourceComponent: CenterNotchNotifications {
+             screen: root.screen ?? null
+             mode: GlobalStates.pickerOpen && root.onFocusedScreen ? "picker"
++                : GlobalStates.notchSessionOpen && root.onFocusedScreen ? "session"
+                 : root.notchDashboardOpen ? "dashboard" : root.centerNotificationPanelMode
+             compactWidth: centerMaterialPill.width
+             surfaceColor: root.materialPillBgColor
+diff --git a/modules/ii/sessionScreen/SessionScreen.qml b/modules/ii/sessionScreen/SessionScreen.qml
+index 12e04d16..24937117 100644
+--- a/modules/ii/sessionScreen/SessionScreen.qml
++++ b/modules/ii/sessionScreen/SessionScreen.qml
+@@ -34,6 +34,7 @@ Scope {
+             function onScreenLockedChanged() {
+                 if (GlobalStates.screenLocked) {
+                     GlobalStates.sessionOpen = false;
++                    GlobalStates.notchSessionOpen = false;
+                 }
+             }
+         }
+@@ -321,8 +322,14 @@ Scope {
+         description: "Toggles session screen on press"
+ 
+         onPressed: {
+-            if (Config.options.bar.layouts.middleLayout.includes("dynamicIsland")) {
+-                GlobalStates.diSessionOpen = !GlobalStates.diSessionOpen;
++            // archane: with the notch in the bar, session actions open in the
++            // center notch (all actions, arrow keys). Otherwise the full screen.
++            GlobalStates.diSessionOpen = false;
++            if (GlobalStates.notchEnabled) {
++                GlobalStates.sessionOpen = false;
++                GlobalStates.notchOpen = false;
++                GlobalStates.notchSessionOpen = !GlobalStates.notchSessionOpen;
++                if (GlobalStates.notchSessionOpen) SessionWarnings.refresh();
+             } else {
+                 GlobalStates.sessionOpen = !GlobalStates.sessionOpen;
+             }

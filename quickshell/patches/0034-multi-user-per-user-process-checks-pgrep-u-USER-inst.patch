@@ -1,0 +1,154 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: razorchained <shresthaanish986@gmail.com>
+Date: Wed, 9 Dec 2026 22:53:40 +0545
+Subject: [PATCH 34/34] multi-user: per-user process checks (pgrep -u $USER)
+ instead of pidof, so another account's processes don't count
+
+
+diff --git a/killDialog.qml b/killDialog.qml
+index 286b2a8c..6751a85e 100644
+--- a/killDialog.qml
++++ b/killDialog.qml
+@@ -60,7 +60,7 @@ ApplicationWindow {
+ 
+         Process {
+             running: true
+-            command: ["pidof", ...conflictGroup.programs]
++            command: ["pgrep", "-u", Quickshell.env("USER"), "-x", conflictGroup.programs.join("|")]
+             onExited: (exitCode, exitStatus) => {
+                 if (exitCode === 0) {
+                     conflictGroup.visible = true
+diff --git a/modules/common/panels/lock/LockScreen.qml b/modules/common/panels/lock/LockScreen.qml
+index 4fd5d678..98626867 100644
+--- a/modules/common/panels/lock/LockScreen.qml
++++ b/modules/common/panels/lock/LockScreen.qml
+@@ -97,7 +97,7 @@ Scope {
+ 
+     function lock() {
+         if (Config.options.lock.useHyprlock) {
+-            Quickshell.execDetached(["bash", "-c", "pidof hyprlock || hyprlock"]);
++            Quickshell.execDetached(["bash", "-c", "pgrep -u \"$USER\" -x hyprlock || hyprlock"]);
+             return;
+         }
+         GlobalStates.screenLocked = true;
+diff --git a/modules/ii/regionSelector/RegionSelection.qml b/modules/ii/regionSelector/RegionSelection.qml
+index 7a5dab93..17c08915 100644
+--- a/modules/ii/regionSelector/RegionSelection.qml
++++ b/modules/ii/regionSelector/RegionSelection.qml
+@@ -209,7 +209,7 @@ PanelWindow {
+     Process {
+         id: checkRecordingProc
+         running: isRecording
+-        command: ["pidof", "wf-recorder"]
++        command: ["pgrep", "-u", Quickshell.env("USER"), "-x", "wf-recorder"]
+         onExited: (exitCode, exitStatus) => {
+             root.preparationDone = !screenshotProc.running
+             root.recordingShouldStop = (exitCode === 0);
+diff --git a/scripts/colors/applycolor.sh b/scripts/colors/applycolor.sh
+index 2aab8dfc..c8af1a90 100755
+--- a/scripts/colors/applycolor.sh
++++ b/scripts/colors/applycolor.sh
+@@ -42,7 +42,7 @@ apply_kitty() {
+   done
+ 
+   # Reload
+-  kill -SIGUSR1 $(pidof kitty)
++  kill -SIGUSR1 $(pgrep -u "$USER" -x kitty)
+ }
+ 
+ apply_anyterm() {
+diff --git a/scripts/videos/record.sh b/scripts/videos/record.sh
+index 5fbf1bf4..36001849 100755
+--- a/scripts/videos/record.sh
++++ b/scripts/videos/record.sh
+@@ -132,9 +132,9 @@ for ((i=0;i<${#ARGS[@]};i++)); do
+     fi
+ done
+ 
+-if pgrep wf-recorder > /dev/null; then
++if pgrep -u "$USER" -x wf-recorder > /dev/null; then
+     notify-send "Recording Stopped" "Stopped" -a 'Recorder' &
+-    pkill wf-recorder &
++    pkill -u "$USER" -x wf-recorder &
+     set_recording_state false
+ else
+     if [[ $FULLSCREEN_FLAG -eq 0 ]]; then
+diff --git a/services/ConflictKiller.qml b/services/ConflictKiller.qml
+index 547a4d3e..e009ae22 100644
+--- a/services/ConflictKiller.qml
++++ b/services/ConflictKiller.qml
+@@ -24,7 +24,7 @@ Singleton {
+ 
+     Process {
+         id: checkConflictsProc
+-        command: ["bash", "-c", `echo "$(pidof kded6);$(pidof mako dunst)"`]
++        command: ["bash", "-c", `echo "$(pgrep -u "$USER" -x kded6);$(pgrep -u "$USER" -x 'mako|dunst')"`]
+         stdout: StdioCollector {
+             onStreamFinished: {
+                 const output = this.text;
+diff --git a/services/EasyEffects.qml b/services/EasyEffects.qml
+index e21a0a67..a7200bf7 100644
+--- a/services/EasyEffects.qml
++++ b/services/EasyEffects.qml
+@@ -53,7 +53,7 @@ Singleton {
+     Process {
+         id: fetchActiveStateProc
+         running: true
+-        command: ["bash", "-c", "pidof easyeffects || flatpak ps | grep com.github.wwmm.easyeffects > /dev/null 2>&1"]
++        command: ["bash", "-c", "pgrep -u \"$USER\" -x easyeffects || flatpak ps | grep com.github.wwmm.easyeffects > /dev/null 2>&1"]
+         onExited: (exitCode, exitStatus) => {
+             root.active = exitCode === 0
+         }
+diff --git a/services/Hyprsunset.qml b/services/Hyprsunset.qml
+index 32e9b0fa..e220aa66 100644
+--- a/services/Hyprsunset.qml
++++ b/services/Hyprsunset.qml
+@@ -85,7 +85,7 @@ Singleton {
+ 
+     function startHyprsunset() {
+         if (root.isNiri) return;
+-        Quickshell.execDetached(["bash", "-c", `pidof hyprsunset || hyprsunset`]);
++        Quickshell.execDetached(["bash", "-c", `pgrep -u "$USER" -x hyprsunset || hyprsunset`]);
+     }
+ 
+     function load() {
+@@ -93,7 +93,7 @@ Singleton {
+             root.disableTemperature();
+             return;
+         }
+-        Quickshell.execDetached(["bash", "-c", `pidof hyprsunset || hyprsunset & disown; sleep 0.3; hyprctl hyprsunset identity`]);
++        Quickshell.execDetached(["bash", "-c", `pgrep -u "$USER" -x hyprsunset || hyprsunset & disown; sleep 0.3; hyprctl hyprsunset identity`]);
+         root.temperatureActive = false;
+     }
+ 
+@@ -165,7 +165,7 @@ Singleton {
+     Process {
+         id: niriFetchProc
+         running: false
+-        command: ["bash", "-c", "pgrep -x wlsunset"]
++        command: ["bash", "-c", "pgrep -u \"$USER\" -x wlsunset"]
+         stdout: StdioCollector {
+             id: niriStateCollector
+             onStreamFinished: {
+diff --git a/services/SessionWarnings.qml b/services/SessionWarnings.qml
+index 5a9e796a..392e1d4d 100644
+--- a/services/SessionWarnings.qml
++++ b/services/SessionWarnings.qml
+@@ -23,7 +23,7 @@ Singleton {
+ 
+     Process {
+         id: detectPackageManagerProc
+-        command: ["bash", "-c", "pidof yay paru dnf zypper apt apx xbps snap apk yum epsi pikman || ls /var/lib/pacman/db.lck"]
++        command: ["bash", "-c", "pgrep -u \"$USER\" -x 'yay|paru|dnf|zypper|apt|apx|xbps|snap|apk|yum|epsi|pikman' || ls /var/lib/pacman/db.lck"]
+         onExited: (exitCode, exitStatus) => {
+             root.packageManagerRunning = (exitCode === 0);
+         }
+@@ -31,7 +31,7 @@ Singleton {
+ 
+     Process {
+         id: detectDownloadProc
+-        command: ["bash", "-c", "pidof curl wget aria2c yt-dlp || ls ~/Downloads | grep -E '\.crdownload$|\.part$'"]
++        command: ["bash", "-c", "pgrep -u \"$USER\" -x 'curl|wget|aria2c|yt-dlp' || ls ~/Downloads | grep -E '\.crdownload$|\.part$'"]
+         onExited: (exitCode, exitStatus) => {
+             root.downloadRunning = (exitCode === 0);
+         }

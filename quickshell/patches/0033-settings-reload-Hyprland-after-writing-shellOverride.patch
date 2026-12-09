@@ -1,0 +1,51 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: razorchained <shresthaanish986@gmail.com>
+Date: Wed, 9 Dec 2026 22:53:40 +0545
+Subject: [PATCH 33/34] settings: reload Hyprland after writing shellOverrides
+ so shell toggles apply immediately
+
+
+diff --git a/services/HyprlandConfig.qml b/services/HyprlandConfig.qml
+index 13013b40..edefea0f 100644
+--- a/services/HyprlandConfig.qml
++++ b/services/HyprlandConfig.qml
+@@ -28,8 +28,15 @@ Singleton {
+         Quickshell.execDetached(["bash", "-c", "pkill -x hypridle; sleep 0.3; setsid -f hypridle >/dev/null 2>&1"])
+     }
+ 
++    // archane: write the override, then reload Hyprland so it applies. With the
++    // Lua config the overrides file is loaded with dofile(), which Hyprland
++    // doesn't watch, so without this nothing took effect until the next reload.
++    function runAndReload(args) {
++        Quickshell.execDetached(["bash", "-c", '"$@" && hyprctl reload >/dev/null', "_", ...args])
++    }
++
+     function set(key: string, value: var) {
+-        Quickshell.execDetached([
++        root.runAndReload([
+             "python3", root.configuratorScriptPath,
+             "--file", root.shellOverridesPath,
+             "--set", key, String(value)
+@@ -41,11 +48,11 @@ Singleton {
+         for (let key in entries) {
+             args.push("--set", key, String(entries[key]))
+         }
+-        Quickshell.execDetached(args)
++        root.runAndReload(args)
+     }
+ 
+     function reset(key: string) {
+-        Quickshell.execDetached([
++        root.runAndReload([
+             "python3", root.configuratorScriptPath,
+             "--file", root.shellOverridesPath,
+             "--reset", key
+@@ -57,7 +64,7 @@ Singleton {
+         for (let i = 0; i < keys.length; i++) {
+             args.push("--reset", keys[i])
+         }
+-        Quickshell.execDetached(args)
++        root.runAndReload(args)
+     }
+ 
+     readonly property string borderActiveKey: "general:col:active_border"

@@ -1,0 +1,49 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: razorchained <shresthaanish986@gmail.com>
+Date: Wed, 9 Dec 2026 22:17:53 +0545
+Subject: [PATCH 30/34] island: timer boxes (pomodoro, countdown | stopwatch)
+ outside the island pill
+
+
+diff --git a/modules/ii/bar/DynamicIsland.qml b/modules/ii/bar/DynamicIsland.qml
+index b83d9f27..754914aa 100644
+--- a/modules/ii/bar/DynamicIsland.qml
++++ b/modules/ii/bar/DynamicIsland.qml
+@@ -511,6 +511,37 @@ Item {
+         }
+     }
+ 
++    // archane: timers in their own boxes outside the island, so they never
++    // change the island's width or push the clock off center. They hang off the
++    // pill's edges without counting toward the island's implicitWidth.
++    readonly property color timerBoxSurface: pill.color.a > 0 ? pill.color : Appearance.colors.colLayer1
++    // Clear the bar's rounded flare around the island, so the boxes read as separate chips.
++    readonly property real timerBoxGap: Appearance.rounding.screenRounding + 6
++    Row {
++        id: leftTimerBoxes
++        visible: !root.vertical
++        layoutDirection: Qt.RightToLeft
++        anchors {
++            right: pill.left
++            rightMargin: root.timerBoxGap
++            verticalCenter: pill.verticalCenter
++        }
++        spacing: root.badgeSpacing
++        DiTimerBox { kind: "pomodoro"; surface: root.timerBoxSurface; boxHeight: root.pillHeight - 6 }
++        DiTimerBox { kind: "countdown"; surface: root.timerBoxSurface; boxHeight: root.pillHeight - 6 }
++    }
++    Row {
++        id: rightTimerBoxes
++        visible: !root.vertical
++        anchors {
++            left: badgesRow.visible ? badgesRow.right : pill.right
++            leftMargin: root.timerBoxGap
++            verticalCenter: pill.verticalCenter
++        }
++        spacing: root.badgeSpacing
++        DiTimerBox { kind: "stopwatch"; surface: root.timerBoxSurface; boxHeight: root.pillHeight - 6 }
++    }
++
+     // archane: clicking the island opens the notch dashboard (the Media tab when
+     // the island is showing media). Sits below the island's own buttons.
+     MouseArea {
