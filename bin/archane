@@ -381,16 +381,30 @@ ZSH_PLUGINS=(
 )
 ZSH_PACKAGES=(zsh starship zoxide atuin fzf eza bat duf yazi fd ripgrep nvm)
 
+# pkg_install pkg... : install official-repo packages that aren't installed yet.
+# One pacman call aborts entirely if any package fails (conflict, stale mirror,
+# db lock), so on failure retry one by one. Anything still missing goes into
+# FAILED_PKGS and is repeated at the end of the install, where it can't scroll away.
+FAILED_PKGS=()
+pkg_install() {
+	local p missing=() failed=()
+	for p in "$@"; do pacman -Qq "$p" >/dev/null 2>&1 || missing+=("$p"); done
+	((${#missing[@]})) || return 0
+	sudo pacman -S --needed --noconfirm "${missing[@]}" && return 0
+	warn "Installing them together failed; retrying one at a time"
+	for p in "${missing[@]}"; do
+		sudo pacman -S --needed --noconfirm "$p" || failed+=("$p")
+	done
+	((${#failed[@]})) || return 0
+	FAILED_PKGS+=("${failed[@]}")
+	warn "Could not install: ${failed[*]}. Try: sudo pacman -Syu ${failed[*]}"
+	return 1
+}
+
 cmd_zsh() {
 	# end-4's installer doesn't install zsh or the tools the zsh config uses, so do it here.
-	local pkg missing=()
-	for pkg in "${ZSH_PACKAGES[@]}"; do
-		pacman -Qq "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
-	done
-	if ((${#missing[@]})); then
-		info "Installing zsh and the tools its config uses: ${missing[*]}"
-		sudo pacman -S --needed --noconfirm "${missing[@]}" || warn "Some packages failed to install: ${missing[*]}"
-	fi
+	info "Installing zsh and the tools its config uses: ${ZSH_PACKAGES[*]}"
+	pkg_install "${ZSH_PACKAGES[@]}" || true
 	command -v zsh >/dev/null || die "zsh still isn't installed: sudo pacman -S zsh, then: archane zsh"
 	local omz="$HOME/.oh-my-zsh"
 	if [[ -f $omz/oh-my-zsh.sh ]]; then
@@ -508,7 +522,7 @@ post_packages() {
 	for p in "${ARCHANE_AUR_PACKAGES[@]}"; do pacman -Qq "$p" >/dev/null 2>&1 || missing_aur+=("$p"); done
 	if ((${#missing[@]} + ${#missing_aur[@]} == 0)); then ok "archane feature packages already installed"; return; fi
 	if ((${#missing[@]})) && ask "Install packages archane features use: ${missing[*]}?"; then
-		sudo pacman -S --needed --noconfirm "${missing[@]}" || warn "Some packages failed to install: ${missing[*]}"
+		pkg_install "${missing[@]}" || true
 	fi
 	if ((${#missing_aur[@]})); then
 		local aur=""
@@ -576,6 +590,10 @@ finished_banner() {
 	EOF
 	if [[ ${SHELL##*/} != zsh ]]; then
 		echo "  • Your login shell is $SHELL: chsh -s $(command -v zsh)"
+	fi
+	if ((${#FAILED_PKGS[@]})); then
+		warn "These packages did not install: ${FAILED_PKGS[*]}"
+		warn "  Fix with: sudo pacman -Syu ${FAILED_PKGS[*]}"
 	fi
 	if [[ ! -d $HOME/.local/state/quickshell/.venv ]]; then
 		warn "Quickshell's Python venv (~/.local/state/quickshell/.venv) is missing; end-4's installer creates it."
@@ -669,7 +687,11 @@ cmd_install() {
 		esac
 		shift
 	done
-	for dep in git rsync; do command -v "$dep" >/dev/null || die "missing dependency: $dep"; done
+	# A fresh Arch install has no rsync; install what the installer itself needs.
+	if ! command -v git >/dev/null || ! command -v rsync >/dev/null; then
+		info "Installing what the installer needs: git rsync"
+		pkg_install git rsync || die "Could not install git/rsync. Run: sudo pacman -Syu git rsync"
+	fi
 
 	fetch_end4
 	checkout_end4 "$END4_REF"

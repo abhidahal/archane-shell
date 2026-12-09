@@ -93,5 +93,5 @@ alias -g W='| wc'
 alias -g J='| jq'
 alias -g Y='| yq'
 
-alias localtunnel ='lt'
+alias localtunnel='lt'
 

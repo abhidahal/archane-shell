@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-eval "$(fzf --zsh)"
+command -v fzf >/dev/null && eval "$(fzf --zsh)"
 
 # -- Use fd instead of fzf --
 
