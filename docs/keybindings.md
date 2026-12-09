@@ -3,10 +3,11 @@
 [← Features](features.md) · [README](../README.md) · next: [Maintaining & updating →](maintaining.md)
 
 > [!TIP]
-> <kbd>Super</kbd> + <kbd>/</kbd> opens the same list as a searchable cheatsheet, always up to date with your config.
+> <kbd>Super</kbd> + <kbd>/</kbd> opens this list as a searchable cheatsheet, always in sync with your config.
 
-Generated from the live Hyprland binds (`hyprctl binds -j`) and `hypr/hyprland/keybinds.lua`. Your own binds go in
-`hypr/custom/keybinds.lua` - give them a `"Category: Name"` description and they show up in the cheatsheet too.
+Add your own binds in `hypr/custom/keybinds.lua`. Give them a `"Category: Name"` description and
+they appear in the cheatsheet too. This page is generated: run `bin/gen-keybindings-doc` after
+changing binds.
 
 ## Shell
 
@@ -183,4 +184,4 @@ Generated from the live Hyprland binds (`hyprctl binds -j`) and `hypr/hyprland/k
 
 <kbd>1…0</kbd> means any number key; workspace numbers are relative to the current group of 10.
 
-See [Troubleshooting](troubleshooting.md#known-conflict) for the one known double-bind.
+Known double-bind: see [Troubleshooting](troubleshooting.md#supershifti-does-two-things).

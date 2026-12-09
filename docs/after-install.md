@@ -2,11 +2,21 @@
 
 [← Installing archane](installation.md) · [README](../README.md) · next: [Features →](features.md)
 
-Personal setup the installer deliberately doesn't do - accounts, keys, preferences. Do what you need.
+Accounts, keys and preferences: personal setup the installer deliberately leaves to you. Pick
+what you need.
+
+1. [Wi-Fi](#1-wi-fi)
+2. [SSH keys, git and GitHub](#2-ssh-keys-git-and-github)
+3. [git + delta](#3-git--delta)
+4. [Atuin](#4-atuin-shell-history-sync)
+5. [Features that need setting up](#5-features-that-need-setting-up)
+6. [Hyprland plugins](#6-hyprland-plugins-optional)
+7. [Acer Predator / Helios / Nitro](#7-acer-predator--helios--nitro)
+8. [Odds and ends](#8-odds-and-ends)
 
 ## 1. Wi-Fi
 
-The quick-settings tile (<kbd>Super</kbd> + <kbd>S</kbd> → Wi-Fi) works, or from a terminal:
+Use the Quick settings tile (<kbd>Super</kbd> + <kbd>S</kbd> → Wi-Fi), or a terminal:
 
 ```bash
 nmcli radio wifi on
@@ -16,22 +26,24 @@ nmcli device wifi connect "SSID_NAME" password "PASSWORD"
 
 ## 2. SSH keys, git and GitHub
 
+If you made a key while [installing](installation.md#before-you-start-an-ssh-key), skip to the git identity.
+
 ```bash
 ssh-keygen -t ed25519 -C "<email>"
 eval "$(ssh-agent -s)" && ssh-add ~/.ssh/id_ed25519
-wl-copy < ~/.ssh/id_ed25519.pub              # paste into GitHub → Settings → SSH keys
-chmod 600 ~/.ssh/id_ed25519                  # if ssh complains about permissions
+wl-copy < ~/.ssh/id_ed25519.pub              # paste it into GitHub → Settings → SSH and GPG keys
+chmod 600 ~/.ssh/id_ed25519                  # only if ssh complains about permissions
 
 git config --global user.name "Your Name"
 git config --global user.email "you@example.com"
 git config --global init.defaultBranch main
 
-gh auth login --web -h github.com            # needed for the PR reviews tab
+gh auth login --web -h github.com            # GitHub CLI, needed for the PR reviews tab
 ```
 
 ## 3. git + delta
 
-`delta` is installed; to use it for `git diff` / `log` / `show`, add to `~/.gitconfig`:
+`delta` is already installed. To use it for `git diff`, `log` and `show`, add this to `~/.gitconfig`:
 
 ```ini
 [core]
@@ -39,7 +51,7 @@ gh auth login --web -h github.com            # needed for the PR reviews tab
 [interactive]
     diffFilter = delta --color-only
 [delta]
-    navigate = true      # n / N jump between diff sections
+    navigate = true      # n / N jump between files
     side-by-side = true
     dark = true
 [merge]
@@ -50,55 +62,54 @@ gh auth login --web -h github.com            # needed for the PR reviews tab
 
 ## 4. Atuin (shell history sync)
 
-The zsh config already loads Atuin. To sync history across machines:
+zsh already loads Atuin. To sync your history between machines:
 
 ```bash
-atuin register -u <username> -e <email>      # first machine
-atuin login -u <username>                    # every other machine
+atuin register -u <username> -e <email>      # once, on the first machine
+atuin login -u <username>                    # on every other machine
 atuin sync
 ```
 
-## 5. archane features that need you
+## 5. Features that need setting up
 
-| Feature | Setup |
+| Feature | What to do |
 |---|---|
-| **PR reviews** (notch PRs tab, <kbd>Super</kbd> + <kbd>G</kbd>) | `gh auth login`, then Settings (<kbd>Super</kbd> + <kbd>I</kbd>) → Services → **PR reviews (GitHub)** → enable |
-| **Screenshot folder** | Settings → Services → screenshot save path (empty = clipboard only). e.g. `~/Pictures/Screenshots` |
-| **AI chat** (<kbd>Super</kbd> + <kbd>A</kbd>) | pick a provider and add its API key in the AI panel / Settings |
-| **AI summary of selected text** (<kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>Alt</kbd> + right-click) | runs locally via Ollama: `sudo pacman -S ollama && systemctl enable --now ollama && ollama pull llama3.2` |
-| **Keyboard click sounds** (<kbd>Super</kbd> + <kbd>K</kbd>) | ready after install. Swap the sounds by replacing the `.wav` files / `config.json` in `~/.config/wayclick/audio_pack_1` |
-| **Docker picker** (<kbd>Ctrl</kbd> + <kbd>Super</kbd> + <kbd>D</kbd>) | ready after install + a re-login (docker group) |
-| **Wallpaper & colours** | <kbd>Super</kbd> + <kbd>Alt</kbd> + <kbd>W</kbd> - the whole theme follows the wallpaper |
-| **Monitors** | `nwg-displays` writes `~/.config/hypr/monitors.conf`, which the config loads |
-| **Own keybinds / settings** | `~/.config/hypr/custom/*.lua` - loaded after the defaults, survive updates |
+| **PR reviews** (notch PRs tab, <kbd>Super</kbd> + <kbd>G</kbd>) | run `gh auth login`, then Settings (<kbd>Super</kbd> + <kbd>I</kbd>) → Services → **PR reviews (GitHub)** → enable |
+| **Screenshot folder** | Settings → Services → screenshot save path, e.g. `~/Pictures/Screenshots`. Empty means clipboard only |
+| **AI chat** (<kbd>Super</kbd> + <kbd>A</kbd>) | choose a provider and add its API key in the AI panel or Settings |
+| **AI summary of selected text** (<kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>Alt</kbd> + right-click) | runs locally through Ollama: `sudo pacman -S ollama && sudo systemctl enable --now ollama && ollama pull llama3.2` |
+| **Keyboard click sounds** (<kbd>Super</kbd> + <kbd>K</kbd>) | works out of the box. To change the sounds, replace the `.wav` files and `config.json` in `~/.config/wayclick/audio_pack_1` |
+| **Docker picker** (<kbd>Ctrl</kbd> + <kbd>Super</kbd> + <kbd>D</kbd>) | works after the first re-login (the `docker` group) |
+| **Wallpaper and colours** | <kbd>Super</kbd> + <kbd>Alt</kbd> + <kbd>W</kbd>; the whole theme follows the wallpaper |
+| **Monitors** | arrange them with `nwg-displays`; it writes `~/.config/hypr/monitors.conf`, which the config loads |
+| **Your own keybinds and settings** | `~/.config/hypr/custom/*.lua`, loaded after the defaults and never overwritten by updates |
 
 ## 6. Hyprland plugins (optional)
 
-The config loads [hyprpm](https://wiki.hypr.land/Plugins/Using-Plugins/) plugins at startup
-(`hyprpm reload`) and configures **hyprglass** (glass blur) *if* it's installed - without it
-everything still works.
+The config loads [hyprpm](https://wiki.hypr.land/Plugins/Using-Plugins/) plugins at startup and
+configures **hyprglass** (frosted-glass blur) when it's installed. Everything works without it.
 
 ```bash
 hyprpm update                 # builds headers for your Hyprland version (asks for sudo)
-hyprpm add <plugin repo URL>  # e.g. hyprland-plugins: https://github.com/hyprwm/hyprland-plugins
-hyprpm enable <plugin>
+hyprpm add <plugin repo URL>  # e.g. the official ones: https://github.com/hyprwm/hyprland-plugins
+hyprpm enable <plugin name>
 hyprpm list
 ```
 
-Re-run `hyprpm update` after every Hyprland update.
+Run `hyprpm update` again after every Hyprland update.
 
 ## 7. Acer Predator / Helios / Nitro
 
-The installer offers the turbo-fan / RGB keyboard driver automatically on these laptops. RGB
-control: `facer_rgb --help`. Driver docs: `~/.config/acerSense/README.md`.
+On these laptops the installer offers the turbo-fan / RGB keyboard driver. Control the lighting
+with `facer_rgb --help`; the driver's own documentation is in `~/.config/acerSense/README.md`.
 
-## 8. Small things
+## 8. Odds and ends
 
 ```bash
-sudo timedatectl set-ntp true   # keep the clock synced
+sudo timedatectl set-ntp true   # keep the clock in sync
 bat cache --build               # after adding bat themes
 ```
 
-Inside tmux, press <kbd>prefix</kbd> + <kbd>I</kbd> once to install the tmux plugins.
+The first time you use tmux, press <kbd>prefix</kbd> + <kbd>I</kbd> to install its plugins.
 
-Next: **[Features →](features.md)** · problems: [Troubleshooting](troubleshooting.md)
+Next: **[Features →](features.md)** · Problems: **[Troubleshooting](troubleshooting.md)**

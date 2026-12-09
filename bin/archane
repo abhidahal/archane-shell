@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# archane — a thin layer on top of end-4/dots-hyprland + pctrade/end4-pC.
+# archane: a thin layer on top of end-4/dots-hyprland + pctrade/end4-pC.
 #
 #   end-4      installs packages, Hyprland config and the `ii` shell (untouched)
 #   end4-pC    is the shell base, pinned in upstream.lock
@@ -77,7 +77,7 @@ checkout_end4() { # checkout_end4 REF
 pc_default_branch() { git -C "$PC_MIRROR" symbolic-ref --short HEAD; }
 
 # ── composing the shell ─────────────────────────────────────────────────────
-# apply_patches DIR — `git am` every patch in order onto DIR's current HEAD.
+# apply_patches DIR: `git am` every patch in order onto DIR's current HEAD.
 apply_patches() {
 	local dir=$1
 	shopt -s nullglob
@@ -87,7 +87,7 @@ apply_patches() {
 	git_ -C "$dir" -c user.name=archane -c user.email=archane@localhost am --quiet --3way --keep-cr "${list[@]}"
 }
 
-# prepare_work — editable checkout at .work/end4-pC: branch `archane` = PC_REF + patches.
+# prepare_work: editable checkout at .work/end4-pC: branch `archane` = PC_REF + patches.
 prepare_work() {
 	[[ -d $PC_MIRROR ]] || fetch_pc
 	if [[ ! -d $WORK/.git ]]; then
@@ -129,7 +129,7 @@ cmd_save() {
 	ok "Saved $n patch(es) to quickshell/patches/"
 }
 
-# compose OUT — fresh, reproducible build: pinned pC + patches + overlay.
+# compose OUT: fresh, reproducible build: pinned pC + patches + overlay.
 compose() {
 	local out=$1 src
 	[[ -d $PC_MIRROR ]] || fetch_pc
@@ -183,7 +183,7 @@ cmd_build() {
 # ── hyprland profiles ───────────────────────────────────────────────────────
 # ~/.config/hypr is a symlink; everything (Hyprland, hypridle, hyprlock, matugen,
 # quickshell) keeps using that path, so a switch is just re-pointing it.
-# Files generated at runtime that both configs need — carried on every switch:
+# Files generated at runtime that both configs need, carried on every switch:
 RUNTIME_FILES=(hyprland/colors.lua hyprlock/colors.conf monitors.conf monitors.lua workspaces.conf workspaces.lua)
 
 profile_dir() {
@@ -721,7 +721,7 @@ cmd_status() {
 
 cmd_help() {
 	cat <<-EOF
-	archane — your layer on top of end-4/dots-hyprland and end4-pC
+	archane: your layer on top of end-4/dots-hyprland and end4-pC
 
 	  install [--skip-end4|--update]  end-4 installer → build shell → dotfiles → switch Hyprland to archane
 	  hypr toggle                     switch Hyprland between archane and end-4's config (Ctrl+Super+Alt+F12)

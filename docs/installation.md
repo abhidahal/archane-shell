@@ -2,25 +2,28 @@
 
 [← Arch install](arch-install.md) · [README](../README.md) · next: [After install →](after-install.md)
 
-## Before you start
+## What you need
 
-- A working Arch install with a sudo user and internet ([guide](arch-install.md)).
-- The repo is private, so this machine needs an SSH key that GitHub knows:
+- Arch Linux (or an Arch-based distro) with a **sudo user** and a working **internet** connection (see the [minimal Arch install](arch-install.md).
+- Several GB of free space and some time; end-4's package installation is the long part.
+- GitHub access over SSH, because the repo is private (next section).
 
-  ```bash
-  sudo pacman -S --needed git base-devel openssh
-  ssh-keygen -t ed25519 -C "<email>"          # Enter for the default path; a passphrase is optional
-  cat ~/.ssh/id_ed25519.pub                   # copy this line
-  ```
+## Before you start: an SSH key
 
-  Add it on GitHub → **Settings → SSH and GPG keys → New SSH key** (from any browser, e.g. your
-  phone), then check the connection:
+```bash
+sudo pacman -S --needed git base-devel openssh
+ssh-keygen -t ed25519 -C "<email>"     # press Enter for the default path; a passphrase is optional
+cat ~/.ssh/id_ed25519.pub              # copy this line
+```
 
-  ```bash
-  ssh -T git@github.com                       # "Hi <user>! You've successfully authenticated…"
-  ```
+On GitHub, open **Settings → SSH and GPG keys → New SSH key** (any browser will do, even your phone) and paste it. Then check:
 
-  (The same key works for pushing later - more in [After install](after-install.md#2-ssh-keys-git-and-github).)
+```bash
+ssh -T git@github.com                  # "Hi <user>! You've successfully authenticated…"
+```
+
+The same key works for pushing later; [After install](after-install.md#2-ssh-keys-git-and-github)
+covers git identity and the GitHub CLI.
 
 ## Install
 
@@ -29,50 +32,54 @@ git clone git@github.com:abhidahal/archane-shell.git ~/archane
 ~/archane/install.sh
 ```
 
-Run it **from a terminal** (TTY is fine) - several steps ask yes/no questions and need `sudo`.
-Without a terminal those steps are skipped and print the command to run later.
+Run it **from a terminal** (a TTY is fine). Several steps ask yes/no questions and need `sudo`;
+without a terminal they're skipped and print the command to run later.
 
-## What it does
+## What happens
 
-| Step | What happens | Notes |
+| Step | What it does | Notes |
 |---|---|---|
-| **1. end-4's installer** | runs end-4/dots-hyprland's `./setup install` at the pinned commit: packages, fonts, the shell's Python venv (`~/.local/state/quickshell/.venv`), end-4's Hyprland config → `~/.config/hypr-end4` | the prompts here are end-4's own; answer them |
-| **2. build the shell** | downloads end4-pC at the pinned commit, applies every patch in `quickshell/patches/`, copies `quickshell/overlay/` over it → `~/.config/quickshell/archane` | |
-| **3. dotfiles** | copies `dots/` into `$HOME`; anything it replaces is backed up to `~/.local/state/archane/backup/dots-<date>/` | then sets up zsh: oh-my-zsh, plugins, login shell |
-| **4. Hyprland → archane** | `~/.config/hypr` becomes a symlink to `~/archane/hypr`, checked with `Hyprland --verify-config` | `archane` is also linked into `~/.local/bin` |
-| **5. post-install** | each step skips what's already done (see below) | `archane post-install` re-runs just this part |
+| **1. end-4's installer** | runs end-4/dots-hyprland's `./setup install` at the pinned commit: packages, fonts, the shell's Python venv (`~/.local/state/quickshell/.venv`), and end-4's Hyprland config in `~/.config/hypr-end4` | its prompts are end-4's own |
+| **2. Build the shell** | fetches end4-pC at the pinned commit, applies every patch in `quickshell/patches/`, copies `quickshell/overlay/` on top → `~/.config/quickshell/archane` | |
+| **3. Dotfiles** | copies `dots/` into `$HOME` (anything it replaces is backed up to `~/.local/state/archane/backup/dots-<date>/`), then sets up zsh (oh-my-zsh, plugins, login shell) | |
+| **4. Hyprland → archane** | makes `~/.config/hypr` a symlink to `~/archane/hypr` and checks it with `Hyprland --verify-config` | also links `archane` into `~/.local/bin` |
+| **5. Post-install** | the optional extras below; each one skips itself if it's already done | `archane post-install` re-runs them |
 
-### Post-install steps
+### Post-install extras
 
-| Step | Does | Asks? |
+| Extra | What it does | Asks first |
 |---|---|---|
-| Neovim | clones the Neovim config into `~/.config/nvim` | — |
-| tmux | clones the tmux plugin manager (then: prefix + <kbd>I</kbd> inside tmux) | — |
-| npm tools | `pnpm yarn @antfu/ni` globally | yes |
-| Acer Predator | builds the turbo/RGB driver - **only on Acer Predator / Helios / Nitro** | yes |
-| feature packages | `tmux github-cli docker satty grim ffmpeg easyeffects`, AUR: `gradia zen-browser-bin` (with yay/paru) | yes |
-| Docker | enables `docker.service`, adds you to the `docker` group (root-equivalent access to Docker) | yes |
-| keyboard click sounds | builds the click player in `~/contained_apps/uv/wayclick` (sound pack from `dots/`); offers the `input` group | yes, if anything's missing |
+| Neovim | clones the Neovim config into `~/.config/nvim` | no |
+| tmux | clones the tmux plugin manager | no |
+| npm tools | installs `pnpm yarn @antfu/ni` globally | yes |
+| Acer Predator | builds the turbo-fan / RGB keyboard driver, **only on Acer Predator, Helios and Nitro** | yes |
+| Feature packages | `tmux github-cli docker satty grim ffmpeg easyeffects`, plus `gradia zen-browser-bin` from the AUR (via yay or paru) | yes |
+| Docker | enables `docker.service` and adds you to the `docker` group (this gives root-equivalent access to Docker) | yes |
+| Keyboard click sounds | builds the click player in `~/contained_apps/uv/wayclick`; the sound pack comes from `dots/`; offers the `input` group | only if something's missing |
 
-## When it's done
+## After it finishes
 
-1. **Log out, then log in with the "Hyprland" session** - not the UWSM one. (On a TTY: just run `start-hyprland`.)
-2. Group changes (`docker`, `input`) only apply after this new login.
-3. Press <kbd>Super</kbd> + <kbd>/</kbd> for the keybinds, and pick a wallpaper (the colours follow it).
+1. **Log out and log back in, choosing the "Hyprland" session**, not "Hyprland (UWSM)", which
+   starts Hyprland under a session manager this setup isn't built for. From a TTY, run `start-hyprland`.
+2. New groups (`docker`, `input`) only take effect after that fresh login.
+3. Press <kbd>Super</kbd> + <kbd>/</kbd> for the keybinds and <kbd>Super</kbd> + <kbd>Alt</kbd> + <kbd>W</kbd>
+   to pick a wallpaper; the colours follow it.
 4. Continue with **[After install →](after-install.md)**.
 
-## Re-running and partial installs
+## Re-running parts of it
 
 ```bash
-archane install --update     # refresh end-4's files (no full end-4 installer) + rebuild + relink
+archane install --update     # refresh end-4's files (not its full installer), rebuild, relink
 archane install --skip-end4  # everything except end-4's installer
-archane build                # just rebuild the shell
-archane dots install         # just copy dots/ again (backs up what it replaces)
-archane post-install         # just the post-install steps
+archane build                # rebuild just the shell
+archane dots install         # copy dots/ again (backs up what it replaces)
+archane post-install         # just the extras
 archane status               # what's pinned, built and active
 ```
 
-Switch to end-4's plain config at any time with <kbd>Ctrl</kbd> + <kbd>Super</kbd> + <kbd>Alt</kbd> + <kbd>F12</kbd>
-(or `archane hypr toggle`), and back the same way.
+If the installer stops partway (a failed package, a lost connection), fix the cause and run
+`~/archane/install.sh` again (or `--skip-end4` if end-4's part already completed). To get back to a stock
+setup at any point, switch to end-4's config with <kbd>Ctrl</kbd> + <kbd>Super</kbd> + <kbd>Alt</kbd> + <kbd>F12</kbd>
+(or `archane hypr toggle`).
 
-Something wrong after install? → [Troubleshooting](troubleshooting.md)
+Something not working? → **[Troubleshooting](troubleshooting.md)**

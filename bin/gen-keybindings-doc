@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Regenerate docs/keybindings.md from the live Hyprland binds.
+
+Run inside an archane Hyprland session after changing keybinds:
+
+    ~/archane/bin/gen-keybindings-doc
+
+Reads `hyprctl binds -j` (binds with a "Category: Name" description) and
+~/.config/hypr/cheat_categories.json (section order and display-only rows,
+written by the hl.cheat DSL), so the page matches the Super+/ cheatsheet.
+"""
+import json
+import os
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+OUT = os.path.join(ROOT, "docs", "keybindings.md")
+MANIFEST = os.path.expanduser("~/.config/hypr/cheat_categories.json")
+
+MODS = [(64, "Super"), (4, "Ctrl"), (8, "Alt"), (1, "Shift")]
+KEYS = {
+    "Slash": "/", "Backslash": "\\", "Period": ".", "Comma": ",", "Semicolon": ";",
+    "Apostrophe": "'", "Minus": "-", "Equal": "=", "Grave": "`",
+    "Return": "Enter", "RETURN": "Enter", "Escape": "Esc", "TAB": "Tab", "Hash": "1…0",
+    "Left": "←", "Right": "→", "Up": "↑", "Down": "↓", "Page_Up": "PgUp", "Page_Down": "PgDn",
+    "Delete": "Del", "mouse:272": "Left click", "mouse:273": "Right click",
+    "mouse:274": "Middle click", "XF86Presentation": "Presentation",
+}
+
+
+def key(name):
+    return KEYS.get(name, name.upper() if len(name) == 1 else name)
+
+
+def combo(mods, k):
+    return " + ".join(f"<kbd>{m}</kbd>" for m in [*mods, key(k)])
+
+
+def main():
+    try:
+        binds = json.loads(subprocess.run(["hyprctl", "binds", "-j"], check=True,
+                                          capture_output=True, text=True).stdout)
+    except (OSError, subprocess.CalledProcessError, json.JSONDecodeError) as e:
+        sys.exit(f"Couldn't read Hyprland binds (run this inside a Hyprland session): {e}")
+    sections = json.load(open(MANIFEST))["sections"] if os.path.exists(MANIFEST) else []
+
+    rows, seen = {}, set()
+    for b in binds:
+        if not b.get("has_description"):
+            continue
+        cat, _, name = b["description"].partition(": ")
+        if not name:
+            cat, name = "Other", b["description"]
+        mods = [n for bit, n in MODS if b["modmask"] & bit]
+        ident = (cat, name, "+".join(mods))
+        if ident in seen:          # ranges (workspaces 1..10) collapse to their first key
+            continue
+        seen.add(ident)
+        rows.setdefault(cat, []).append((combo(mods, b["key"]), name))
+    for s in sections:             # display-only rows (e.g. "Alt + 1…0  Focus workspace")
+        for p in s.get("pseudo_binds", []):
+            mods = [m.strip().title() if m.strip().upper() in ("SUPER", "CTRL", "ALT", "SHIFT")
+                    else m.strip() for m in p["mods"].split("+") if m.strip()]
+            rows.setdefault(s["name"], []).append((combo(mods, p["key"]), p["description"]))
+
+    order = [s["name"] for s in sections]
+    order += [c for c in rows if c not in order]
+    out = [
+        "# Keybindings", "",
+        "[← Features](features.md) · [README](../README.md) · next: [Maintaining & updating →](maintaining.md)", "",
+        "> [!TIP]",
+        "> <kbd>Super</kbd> + <kbd>/</kbd> opens this list as a searchable cheatsheet, always in sync with your config.", "",
+        "Add your own binds in `hypr/custom/keybinds.lua`. Give them a `\"Category: Name\"` description and",
+        "they appear in the cheatsheet too. This page is generated: run `bin/gen-keybindings-doc` after",
+        "changing binds.", "",
+    ]
+    for cat in order:
+        if cat not in rows:
+            continue
+        out += [f"## {cat}", "", "| Keys | Action |", "| :--- | :--- |"]
+        out += [f"| {c} | {n} |" for c, n in rows[cat]]
+        out.append("")
+    out += [
+        "<kbd>1…0</kbd> means any number key; workspace numbers are relative to the current group of 10.", "",
+        "Known double-bind: see [Troubleshooting](troubleshooting.md#supershifti-does-two-things).", "",
+    ]
+    with open(OUT, "w") as f:
+        f.write("\n".join(out))
+    print(f"Wrote {os.path.relpath(OUT, ROOT)}: {sum(len(v) for v in rows.values())} binds "
+          f"in {len([c for c in order if c in rows])} sections")
+
+
+if __name__ == "__main__":
+    main()

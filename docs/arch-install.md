@@ -2,13 +2,15 @@
 
 [← README](../README.md) · next: [Installing archane →](installation.md)
 
-A minimal UEFI install with GRUB and NetworkManager - just enough for archane to go on top.
+1. [Live system](#1-live-system) · 2. [Inside the new system](#2-inside-the-new-system) · 3. [First boot](#3-first-boot)
+
+A minimal UEFI install with GRUB and NetworkManager: just enough for archane to go on top.
 Prefer a menu? Run `archinstall`, pick the **minimal** profile, NetworkManager for networking and
 a user with sudo, then skip to [Installing archane](installation.md).
 
 > [!NOTE]
 > Device names below (`/dev/nvme0n1`, `p1`…`p4`) are examples. Check yours with `lsblk` and
-> adapt every command. Dual-booting? Reuse the existing EFI partition - **don't format it**.
+> adapt every command. Dual-booting? Reuse the existing EFI partition, and **don't format it**.
 
 ## 1. Live system
 
@@ -29,7 +31,7 @@ a user with sudo, then skip to [Installing archane](installation.md).
    ping -c 3 archlinux.org
    ```
 
-3. **Check you booted in UEFI mode** - this must list files:
+3. **Check you booted in UEFI mode**. This must list files:
 
    ```bash
    ls /sys/firmware/efi/efivars
