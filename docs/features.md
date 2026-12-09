@@ -15,7 +15,7 @@ the clock stays in the middle.
 | Indicator | Appears when | Click |
 |---|---|---|
 | Dot / wave visualizer (a note when paused) | music is playing | opens the notch Media tab · middle-click: play/pause · scroll: next / previous |
-| 📦 + count | Docker is reachable (dimmed with nothing running) | container picker |
+| 📦 + count | Docker or Podman containers are running | container picker |
 | VPN · Wi-Fi off (red) | a VPN is connected · there's no network | nothing |
 | Speaker / mic muted | output or input is muted | nothing |
 | Keep-awake · keyboard · moon · gamepad | idle inhibitor, keyboard click sounds, night light, game mode | nothing |

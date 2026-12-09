@@ -48,7 +48,7 @@ Item {
         return [
             { id: "music",   on: diClockRoot.di.hasMedia,
               w: diClockRoot.musicPlaying && diClockRoot.musicStyle !== "none" ? (diClockRoot.musicStyle === "wave" ? 34 : 25) : i },
-            { id: "docker",  on: Docker.available, w: i + diClockRoot.countWidth(Docker.runningCount) },
+            { id: "docker",  on: Docker.runningCount > 0, w: i + diClockRoot.countWidth(Docker.runningCount) },
             { id: "vpn",     on: Vpn.connected, w: i },
             { id: "wifiOff", on: !diClockRoot.systemIconsElsewhere && !Network.ethernet
                                  && (Network.wifiStatus === "disconnected" || Network.wifiStatus === "disabled"), w: i },
@@ -161,25 +161,21 @@ Item {
         }
     }
 
-    // Docker / Podman: whenever the daemon is reachable - dimmed with nothing
-    // running, solid + count while containers run. Click opens the container
-    // picker (same as Ctrl+Super+D). Also keeps the Docker service alive.
+    // Docker / Podman: only while containers run, with the running count.
+    // Click opens the container picker (same as Ctrl+Super+D).
     component DockerView: Item {
         implicitWidth: dockerRow.implicitWidth
         implicitHeight: dockerRow.implicitHeight
-        opacity: Docker.runningCount > 0 ? 1 : 0.55
-        Behavior on opacity { NumberAnimation { duration: 180 } }
         RowLayout {
             id: dockerRow
             spacing: 2
             MaterialSymbol {
                 text: "deployed_code"
                 iconSize: diClockRoot.iconSize
-                fill: Docker.runningCount > 0 ? 1 : 0
+                fill: 1
                 color: diClockRoot.fg
             }
             StyledText {
-                visible: Docker.runningCount > 0
                 text: `${Docker.runningCount}`
                 font.pixelSize: Appearance.font.pixelSize.smallest
                 font.features: { "tnum": 1 }
