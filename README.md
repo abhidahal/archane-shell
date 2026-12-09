@@ -46,7 +46,7 @@ Tour: **[Features](docs/features.md)**.
 On a working Arch system with a sudo user (new machine? start with the [Arch install guide](docs/arch-install.md)):
 
 ```bash
-sudo pacman -S --needed git base-devel openssh
+sudo pacman -S --needed git base-devel openssh rsync
 ssh-keygen -t ed25519 -C "<email>"     # then add ~/.ssh/id_ed25519.pub to GitHub → Settings → SSH keys
 git clone git@github.com:abhidahal/archane-shell.git ~/archane
 ~/archane/install.sh

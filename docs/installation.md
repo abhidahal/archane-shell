@@ -4,14 +4,15 @@
 
 ## What you need
 
-- Arch Linux (or an Arch-based distro) with a **sudo user** and a working **internet** connection (see the [minimal Arch install](arch-install.md).
+- Arch Linux (or an Arch-based distro) with a **sudo user** and a working **internet** connection (see the [minimal Arch install](arch-install.md)).
 - Several GB of free space and some time; end-4's package installation is the long part.
+- `git` and `rsync` installed; the installer stops with "missing dependency" without them (installed in the next section).
 - GitHub access over SSH, because the repo is private (next section).
 
 ## Before you start: an SSH key
 
 ```bash
-sudo pacman -S --needed git base-devel openssh
+sudo pacman -S --needed git base-devel openssh rsync
 ssh-keygen -t ed25519 -C "<email>"     # press Enter for the default path; a passphrase is optional
 cat ~/.ssh/id_ed25519.pub              # copy this line
 ```
