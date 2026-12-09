@@ -382,7 +382,16 @@ ZSH_PLUGINS=(
 ZSH_PACKAGES=(zsh starship zoxide atuin fzf eza bat duf yazi fd ripgrep nvm)
 
 cmd_zsh() {
-	command -v zsh >/dev/null || die "zsh is not installed: sudo pacman -S zsh"
+	# end-4's installer doesn't install zsh or the tools the zsh config uses, so do it here.
+	local pkg missing=()
+	for pkg in "${ZSH_PACKAGES[@]}"; do
+		pacman -Qq "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
+	done
+	if ((${#missing[@]})); then
+		info "Installing zsh and the tools its config uses: ${missing[*]}"
+		sudo pacman -S --needed --noconfirm "${missing[@]}" || warn "Some packages failed to install: ${missing[*]}"
+	fi
+	command -v zsh >/dev/null || die "zsh still isn't installed: sudo pacman -S zsh, then: archane zsh"
 	local omz="$HOME/.oh-my-zsh"
 	if [[ -f $omz/oh-my-zsh.sh ]]; then
 		info "Updating oh-my-zsh"
@@ -401,13 +410,6 @@ cmd_zsh() {
 			git_ clone --quiet --depth 1 "$url" "$omz/custom/plugins/$name"
 		fi
 	done
-	local pkg missing=()
-	for pkg in "${ZSH_PACKAGES[@]}"; do
-		pacman -Qq "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
-	done
-	if ((${#missing[@]})); then
-		warn "Packages your zsh config uses but aren't installed: sudo pacman -S --needed ${missing[*]}"
-	fi
 	local login
 	login=$(getent passwd "$USER" | cut -d: -f7)
 	if [[ ${login##*/} != zsh ]]; then
