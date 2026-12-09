@@ -480,6 +480,17 @@ post_npm() {
 	fi
 }
 
+post_gh_dash() { # gh-dash (tmux prefix+p) is a gh extension, not a pacman package
+	command -v gh >/dev/null || { warn "gh not installed; skipping gh-dash"; return; }
+	if gh extension list 2>/dev/null | grep -q 'dlvhdr/gh-dash'; then ok "gh-dash already installed"; return; fi
+	if ! gh auth status >/dev/null 2>&1; then
+		warn "gh-dash needs a GitHub login. Run: gh auth login && gh extension install dlvhdr/gh-dash"
+		return
+	fi
+	info "Installing gh-dash (gh extension)"
+	gh extension install dlvhdr/gh-dash || warn "gh-dash install failed. Run: gh extension install dlvhdr/gh-dash"
+}
+
 post_acer() {
 	local vendor product
 	vendor=$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null || true)
@@ -585,7 +596,10 @@ cmd_post_install() {
 	post_npm
 	post_acer
 	post_packages
+	post_gh_dash
 	post_docker
+	cmd_grub
+	cmd_gdm
 	post_wayclick
 }
 
@@ -783,13 +797,85 @@ cmd_help() {
 	  hypr status|verify              show the active config / run Hyprland --verify-config
 	  dots [install|pull]             copy dots/ into \$HOME, or pull live edits back into dots/
 	  zsh                             install/update oh-my-zsh + plugins, set zsh as login shell
-	  post-install                    nvim config, tmux plugins, npm tools, Acer Predator driver, feature packages, docker group, keyboard click sounds (skips what's done)
+	  grub                            apply the Archane boot menu (GRUB) theme
+	  gdm                             install + enable GDM if no login screen is set up
+	  post-install                    nvim config, tmux plugins, npm tools, Acer Predator driver, feature packages, gh-dash, docker group, GRUB theme, GDM, keyboard click sounds (skips what's done)
 	  build [--dry-run] [--to DIR]    compose end4-pC + patches + overlay → ~/.config/quickshell/archane
 	  edit / save                     edit pC files as commits / export them to quickshell/patches/
 	  sync [pc|end4|all] [REF]        move upstream pins forward (pc: rebases your patches)
 	  sync --continue                 finish a pc sync after resolving conflicts
 	  status                          pins, patches, overlay, dotfiles, active Hyprland config
 	EOF
+}
+
+# ── boot menu + login screen ────────────────────────────────────────────────
+GRUB_THEME_SRC="$ROOT/extras/grub/Archane"
+GRUB_THEME_DEST=/usr/share/grub/themes/Archane
+GRUB_DEFAULT_FILE=/etc/default/grub
+GRUB_CFG_FILE=/boot/grub/grub.cfg
+
+grub_set() { # grub_set KEY VALUE: rewrite KEY=, else uncomment #KEY=, else append
+	local key=$1 val=$2 esc=${2//&/\\&}
+	esc=${esc//|/\\|}
+	if grep -qE "^[[:space:]]*$key=" "$GRUB_DEFAULT_FILE"; then
+		sudo sed -i -E "s|^[[:space:]]*$key=.*|$key=$esc|" "$GRUB_DEFAULT_FILE"
+	elif grep -qE "^[[:space:]]*#[[:space:]]*$key=" "$GRUB_DEFAULT_FILE"; then
+		sudo sed -i -E "0,/^[[:space:]]*#[[:space:]]*$key=/s|^[[:space:]]*#[[:space:]]*$key=.*|$key=$esc|" "$GRUB_DEFAULT_FILE"
+	else
+		printf '%s=%s\n' "$key" "$val" | sudo tee -a "$GRUB_DEFAULT_FILE" >/dev/null
+	fi
+}
+
+# The "Archane" GRUB theme. Writes /etc/default/grub (one-time backup in
+# *.archane.bkp) and regenerates grub.cfg. Doesn't run grub-install.
+cmd_grub() {
+	if ! command -v grub-mkconfig >/dev/null || [[ ! -f $GRUB_DEFAULT_FILE || ! -f $GRUB_CFG_FILE ]]; then
+		ok "GRUB not found (need grub-mkconfig, $GRUB_DEFAULT_FILE, $GRUB_CFG_FILE); skipping the boot menu theme"
+		return
+	fi
+	if grep -qE "^GRUB_THEME=\"?$GRUB_THEME_DEST/theme.txt" "$GRUB_DEFAULT_FILE" &&
+		diff -rq "$GRUB_THEME_SRC" "$GRUB_THEME_DEST" >/dev/null 2>&1; then
+		ok "Archane GRUB theme already applied"
+		return
+	fi
+	ask "Apply the Archane boot menu (GRUB) theme? Writes $GRUB_DEFAULT_FILE and regenerates grub.cfg" || return 0
+	[[ -f $GRUB_DEFAULT_FILE.archane.bkp ]] || sudo cp "$GRUB_DEFAULT_FILE" "$GRUB_DEFAULT_FILE.archane.bkp"
+	[[ -f $GRUB_CFG_FILE.archane.bkp ]] || sudo cp "$GRUB_CFG_FILE" "$GRUB_CFG_FILE.archane.bkp"
+	sudo rm -rf "$GRUB_THEME_DEST"
+	sudo mkdir -p "$GRUB_THEME_DEST"
+	sudo cp -a "$GRUB_THEME_SRC/." "$GRUB_THEME_DEST/"
+	grub_set GRUB_THEME "\"$GRUB_THEME_DEST/theme.txt\""
+	grub_set GRUB_TERMINAL_OUTPUT gfxterm # the theme only renders in gfxterm
+	grep -qE '^[[:space:]]*GRUB_GFXMODE=' "$GRUB_DEFAULT_FILE" || grub_set GRUB_GFXMODE auto # keep a hand-tuned mode
+	grub_set GRUB_DEFAULT saved # remember the last chosen entry
+	grub_set GRUB_SAVEDEFAULT true
+	sudo grub-mkconfig -o "$GRUB_CFG_FILE"
+	if grep -qE '^[[:space:]]*GRUB_TERMINAL=' "$GRUB_DEFAULT_FILE"; then
+		warn "$GRUB_DEFAULT_FILE sets GRUB_TERMINAL=, which overrides gfxterm; comment it out if the menu stays plain text"
+	fi
+	ok "Archane GRUB theme applied (shows on next boot). Backups: $GRUB_DEFAULT_FILE.archane.bkp, $GRUB_CFG_FILE.archane.bkp"
+}
+
+# GDM, only when no display manager is enabled at all (SDDM, LightDM, greetd,
+# ... are left alone). Enabled without --now: starting it would end this session.
+DM_UNITS=(gdm sddm lightdm lxdm xdm greetd ly emptty slim entrance)
+cmd_gdm() {
+	local dm="" u
+	if [[ -e /etc/systemd/system/display-manager.service ]]; then
+		dm=$(basename "$(readlink -f /etc/systemd/system/display-manager.service)" .service)
+	else
+		for u in "${DM_UNITS[@]}"; do
+			systemctl is-enabled "$u.service" >/dev/null 2>&1 && { dm=$u; break; }
+		done
+	fi
+	if [[ -n $dm ]]; then ok "Login screen already set up ($dm)"; return; fi
+	ask "No login screen is enabled. Install and enable GDM?" || {
+		info "Skipped. Start Hyprland from a TTY with: start-hyprland"
+		return 0
+	}
+	pkg_install gdm || return 0
+	sudo systemctl enable gdm.service
+	ok "GDM enabled; it starts on the next boot. Pick the \"Hyprland\" session (not UWSM)."
 }
 
 # ── pull ────────────────────────────────────────────────────────────────────
@@ -815,7 +901,7 @@ cmd_pull() {
 cmd=${1:-help}
 shift || true
 case $cmd in
-install | pull | build | hypr | dots | zsh | post-install | edit | save | sync | status | help) "cmd_${cmd//-/_}" "$@" ;;
+install | pull | grub | gdm | build | hypr | dots | zsh | post-install | edit | save | sync | status | help) "cmd_${cmd//-/_}" "$@" ;;
 -h | --help) cmd_help ;;
 *) die "unknown command: $cmd (see: archane help)" ;;
 esac

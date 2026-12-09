@@ -39,6 +39,7 @@ git config --global user.email "you@example.com"
 git config --global init.defaultBranch main
 
 gh auth login --web -h github.com            # GitHub CLI, needed for the PR reviews tab
+gh extension install dlvhdr/gh-dash          # PR dashboard (tmux prefix + p); the installer does this if you were already logged in
 ```
 
 ## 3. git + delta
