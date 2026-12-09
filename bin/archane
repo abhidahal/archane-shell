@@ -379,7 +379,7 @@ ZSH_PLUGINS=(
 	https://github.com/zsh-users/zsh-autosuggestions
 	https://github.com/zsh-users/zsh-syntax-highlighting
 )
-ZSH_PACKAGES=(zsh starship zoxide atuin fzf eza bat duf yazi fd ripgrep nvm nodejs npm lazygit qrencode)
+ZSH_PACKAGES=(zsh starship zoxide atuin fzf eza bat duf yazi fd ripgrep nvm nodejs npm lazygit qrencode less)
 
 # pkg_install pkg... : install official-repo packages that aren't installed yet.
 # One pacman call aborts entirely if any package fails (conflict, stale mirror,
@@ -521,7 +521,6 @@ ARCHANE_PACKAGES=(
 	worktrunk       # git worktree manager
 	nwg-look        # GTK theme settings
 	reflector       # pacman mirror ranking
-	less            # pager
 )
 ARCHANE_AUR_PACKAGES=(
 	gradia          # screenshot preview "Edit"
