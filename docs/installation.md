@@ -5,19 +5,27 @@
 ## Before you start
 
 - A working Arch install with a sudo user and internet ([guide](arch-install.md)).
-- The repo is private, so this machine needs GitHub access. Easiest:
+- The repo is private, so this machine needs an SSH key that GitHub knows:
 
   ```bash
-  sudo pacman -S --needed git base-devel github-cli
-  gh auth login                     # GitHub.com → SSH → generate/upload a key → browser login
+  sudo pacman -S --needed git base-devel openssh
+  ssh-keygen -t ed25519 -C "<email>"          # Enter for the default path; a passphrase is optional
+  cat ~/.ssh/id_ed25519.pub                   # copy this line
   ```
 
-  (or generate an SSH key yourself and add it to GitHub - see [After install](after-install.md#2-ssh-keys-git-and-github)).
+  Add it on GitHub → **Settings → SSH and GPG keys → New SSH key** (from any browser, e.g. your
+  phone), then check the connection:
+
+  ```bash
+  ssh -T git@github.com                       # "Hi <user>! You've successfully authenticated…"
+  ```
+
+  (The same key works for pushing later - more in [After install](after-install.md#2-ssh-keys-git-and-github).)
 
 ## Install
 
 ```bash
-gh repo clone abhidahal/archane-shell ~/archane      # or: git clone git@github.com:abhidahal/archane-shell.git ~/archane
+git clone git@github.com:abhidahal/archane-shell.git ~/archane
 ~/archane/install.sh
 ```
 

@@ -46,11 +46,13 @@ More in **[Features](docs/features.md)**.
 On a working Arch install (see the [Arch install guide](docs/arch-install.md) if you're starting from scratch):
 
 ```bash
-sudo pacman -S --needed git base-devel
-gh auth login                       # the repo is private (or add an SSH key to GitHub)
+sudo pacman -S --needed git base-devel openssh
+ssh-keygen -t ed25519 -C "<email>"   # the repo is private: add ~/.ssh/id_ed25519.pub to GitHub → Settings → SSH keys
 git clone git@github.com:abhidahal/archane-shell.git ~/archane
 ~/archane/install.sh
 ```
+
+(Step by step, including the SSH key: [Installation](docs/installation.md#before-you-start).)
 
 Run it in a terminal; it asks before anything that needs `sudo`. When it's done, **log out and log in
 with the regular "Hyprland" session** (not the UWSM one). Then work through the
