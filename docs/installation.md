@@ -50,11 +50,11 @@ without a terminal they're skipped and print the command to run later.
 
 | Extra | What it does | Asks first |
 |---|---|---|
-| Neovim | clones the Neovim config into `~/.config/nvim` | no |
+| Neovim | installs `neovim` and clones the Neovim config into `~/.config/nvim` | no |
 | tmux | clones the tmux plugin manager | no |
 | npm tools | installs `pnpm yarn @antfu/ni` globally | yes |
 | Acer Predator | builds the turbo-fan / RGB keyboard driver, **only on Acer Predator, Helios and Nitro** | yes |
-| Feature packages | `tmux github-cli docker satty grim ffmpeg easyeffects`, plus `gradia zen-browser-bin` from the AUR (via yay or paru) | yes |
+| Feature packages | `tmux github-cli docker satty grim ffmpeg easyeffects obsidian`, plus `gradia zen-browser-bin` from the AUR (via yay or paru) | yes |
 | Docker | enables `docker.service` and adds you to the `docker` group (this gives root-equivalent access to Docker) | yes |
 | Keyboard click sounds | builds the click player in `~/contained_apps/uv/wayclick`; the sound pack comes from `dots/`; offers the `input` group | only if something's missing |
 

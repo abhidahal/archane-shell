@@ -453,6 +453,7 @@ ask() { # ask "question" → 0 for yes. Defaults to no; never asks without a ter
 }
 
 post_nvim() {
+	pkg_install neovim || true # EDITOR=nvim and the config keybinds open nvim
 	if [[ -e $CONF/nvim ]]; then ok "Neovim config already present (~/.config/nvim)"; return; fi
 	info "Cloning Neovim config ($NVIM_REPO)"
 	git_ clone --quiet "$NVIM_REPO" "$CONF/nvim"
@@ -510,6 +511,7 @@ ARCHANE_PACKAGES=(
 	grim            # screen capture
 	ffmpeg          # recording / wallpaper thumbnails
 	easyeffects     # audio effects toggle
+	obsidian        # notes: special workspace at startup + its keybind
 )
 ARCHANE_AUR_PACKAGES=(
 	gradia          # screenshot preview "Edit"
@@ -765,6 +767,7 @@ cmd_help() {
 	archane: your layer on top of end-4/dots-hyprland and end4-pC
 
 	  install [--skip-end4|--update]  end-4 installer → build shell → dotfiles → switch Hyprland to archane
+	  pull                            update ~/archane from GitHub, then rebuild the shell and copy dotfiles
 	  hypr toggle                     switch Hyprland between archane and end-4's config (Ctrl+Super+Alt+F12)
 	  hypr use archane|end4           switch to a specific config
 	  hypr status|verify              show the active config / run Hyprland --verify-config
@@ -779,10 +782,30 @@ cmd_help() {
 	EOF
 }
 
+# ── pull ────────────────────────────────────────────────────────────────────
+# Update this repo from GitHub, then apply it: rebuild the shell and copy the
+# dotfiles (hypr/ is a symlink into the repo, so it is live already).
+cmd_pull() {
+	(($# == 0)) || die "pull: takes no options"
+	local old new
+	old=$(git -C "$ROOT" rev-parse HEAD)
+	info "Pulling $ROOT"
+	git_ -C "$ROOT" pull --ff-only || die "git pull failed (local commits or edits in the way?). Check: git -C $ROOT status"
+	new=$(git -C "$ROOT" rev-parse HEAD)
+	if [[ $old == "$new" ]]; then ok "Already up to date"; return; fi
+	git -C "$ROOT" log --oneline "$old..$new"
+	if ! git -C "$ROOT" diff --quiet "$old" "$new" -- bin/archane; then
+		info "The installer changed; new packages may need: archane post-install"
+	fi
+	# This script may have just been replaced on disk, and bash reads scripts
+	# as it runs them, so hand off to the new copy instead of continuing here.
+	exec bash -c '"$1" build && "$1" dots install' _ "$ROOT/bin/archane"
+}
+
 cmd=${1:-help}
 shift || true
 case $cmd in
-install | build | hypr | dots | zsh | post-install | edit | save | sync | status | help) "cmd_${cmd//-/_}" "$@" ;;
+install | pull | build | hypr | dots | zsh | post-install | edit | save | sync | status | help) "cmd_${cmd//-/_}" "$@" ;;
 -h | --help) cmd_help ;;
 *) die "unknown command: $cmd (see: archane help)" ;;
 esac
