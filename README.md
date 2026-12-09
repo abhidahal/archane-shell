@@ -1,8 +1,89 @@
-# archane
+<div align="center">
 
-My layer on top of [end-4/dots-hyprland](https://github.com/end-4/dots-hyprland) and
-[pctrade/end4-pC](https://github.com/pctrade/end4-pC). This repo holds **only my changes**;
-both upstreams are pinned to exact commits in `upstream.lock` and pulled in at install time.
+<img src="docs/assets/archane_banner.png" height="48px" alt="archane"/>
+
+###### _a layer on top of [end-4/dots-hyprland](https://github.com/end-4/dots-hyprland) + [end4-pC](https://github.com/pctrade/end4-pC)_
+
+![Arch Linux](https://img.shields.io/badge/Arch_Linux-1E202B?style=for-the-badge&logo=archlinux&logoColor=8ad7eb)
+![Hyprland](https://img.shields.io/badge/Hyprland-Lua_config-1E202B?style=for-the-badge&logo=hyprland&logoColor=86dbd7)
+![Quickshell](https://img.shields.io/badge/Quickshell-QML-1E202B?style=for-the-badge&logo=qt&logoColor=86dbce)
+
+</div>
+
+## • overview •
+
+<details open>
+  <summary>What this is / isn't</summary>
+
+- **Is**: my Hyprland desktop - a Quickshell shell with a notch / dynamic island, my Hyprland (Lua)
+  config, my dotfiles, and one tool (`archane`) that installs, builds and updates all of it.
+- **Is**: only *my changes*. end-4 and end4-pC are pinned to exact commits in `upstream.lock` and
+  pulled in at install time, so I keep getting their fixes.
+- **Isn't**: an Arch installer or a system setup script - drivers, partitions, zram etc. are on you.
+  See the [Arch install guide](docs/arch-install.md).
+
+</details>
+
+<details open>
+  <summary>Notable features</summary>
+
+- **Notch + dynamic island** - the island hugs its content with the clock in the middle; music,
+  Docker, modes and notifications live around it; timers get their own pills beside it.
+  The notch expands into a dashboard (Home, AI, Quick settings, Tools, Notes, Media, PRs).
+- **Floating cheatsheet** (<kbd>Super</kbd> + <kbd>/</kbd>) - live keybinds grouped by feature + a
+  shell command palette.
+- **Screenshots** with a preview card (Copy / Edit / Folder / Delete), OCR, Google Lens, recording.
+- **Dev tools** - GitHub PR review tracker, Docker container picker, tmux / SSH / file / snippet pickers.
+- **Material You** colours from your wallpaper, applied to the shell, GTK/Qt, kitty, …
+- **QoL** - countdown / Pomodoro / stopwatch, keyboard click sounds, anti-flashbang, focus mode, AI chat.
+
+More in **[Features](docs/features.md)**.
+
+</details>
+
+## • install •
+
+On a working Arch install (see the [Arch install guide](docs/arch-install.md) if you're starting from scratch):
+
+```bash
+sudo pacman -S --needed git base-devel
+gh auth login                       # the repo is private (or add an SSH key to GitHub)
+git clone git@github.com:abhidahal/archane-shell.git ~/archane
+~/archane/install.sh
+```
+
+Run it in a terminal; it asks before anything that needs `sudo`. When it's done, **log out and log in
+with the regular "Hyprland" session** (not the UWSM one). Then work through the
+**[after-install guide](docs/after-install.md)**.
+
+What the installer does, step by step: **[Installation](docs/installation.md)**.
+
+## • guides •
+
+| | |
+|---|---|
+| 1. **[Minimal Arch install](docs/arch-install.md)** | from the live ISO to a booting system |
+| 2. **[Installing archane](docs/installation.md)** | what `install.sh` does, what it asks, what to expect |
+| 3. **[After install](docs/after-install.md)** | SSH keys, `gh`, git + delta, Atuin, plugins, personal bits |
+| 4. **[Features](docs/features.md)** | the island, notch, cheatsheet, screenshots, timers, dev tools |
+| 5. **[Keybindings](docs/keybindings.md)** | every bind (or just press <kbd>Super</kbd> + <kbd>/</kbd>) |
+| 6. **[Maintaining & updating](docs/maintaining.md)** | how the layers work, editing, upstream updates, rollback |
+| 7. **[Troubleshooting](docs/troubleshooting.md)** | known problems and their fixes |
+
+## • the essentials •
+
+| Keys | |
+|---|---|
+| <kbd>Super</kbd> + <kbd>/</kbd> | cheatsheet: every keybind + a command palette |
+| <kbd>Alt</kbd> + <kbd>Space</kbd> | search / launcher |
+| <kbd>Super</kbd> + <kbd>Esc</kbd> | notch dashboard |
+| <kbd>Super</kbd> + <kbd>Backspace</kbd> | session menu (lock, sleep, logout, shutdown, …) |
+| <kbd>Alt</kbd> + <kbd>Enter</kbd> | terminal (kitty + tmux) |
+| <kbd>Print</kbd> | region screenshot |
+| <kbd>Super</kbd> + <kbd>Alt</kbd> + <kbd>B</kbd> | restart the shell |
+| <kbd>Ctrl</kbd> + <kbd>Super</kbd> + <kbd>Alt</kbd> + <kbd>F12</kbd> | switch to end-4's config and back |
+
+## • how it's put together •
 
 ```
 end-4/dots-hyprland   packages, Python env, end-4's own Hyprland config + "ii" shell
@@ -14,153 +95,23 @@ pctrade/end4-pC       the Quickshell shell base
 archane (this repo)
   quickshell/patches/   edits to end4-pC's own files (one patch per change)
   quickshell/overlay/   new files end4-pC doesn't have (widgets, services, scripts)
-  hypr/                 my complete Hyprland config (Lua)
-  dots/                 my other dotfiles (zsh, kitty, wayclick sound pack, ...)
-  bin/archane           installer / builder / updater
+  hypr/                 my complete Hyprland config (Lua)        → ~/.config/hypr (symlink)
+  dots/                 my other dotfiles                        → copied into $HOME
+  docs/                 these guides
+  bin/archane           install / build / sync / status
 ```
 
-## Install on a fresh machine
+`~/.config/quickshell/archane` is **generated** by `archane build` - never edit it.
+Details in **[Maintaining & updating](docs/maintaining.md)**.
 
-```bash
-git clone <this repo> ~/archane && ~/archane/install.sh
-```
+## • credits •
 
-Run it from a terminal - it asks before anything that needs `sudo`. Steps:
+- [end-4/dots-hyprland](https://github.com/end-4/dots-hyprland) - packages, installer, the illogical-impulse shell
+- [pctrade/end4-pC](https://github.com/pctrade/end4-pC) - the shell base this builds on
+- [Quickshell](https://quickshell.outfoxxed.me/) and [Hyprland](https://hyprland.org/)
+- [acer-predator-turbo-and-rgb-keyboard-linux-module](https://github.com/JafarAkhondali/acer-predator-turbo-and-rgb-keyboard-linux-module) - Acer turbo / RGB driver
+- Earlier archane versions: [archane](https://github.com/abhidahal/archane) (HyDE-based), archane-beta, archane-v2
 
-1. **end-4's installer** (`./setup install`): packages, fonts, the shell's Python venv. Its prompts are its own.
-2. **Build the shell**: end4-pC at the pinned commit + every patch + the overlay → `~/.config/quickshell/archane`.
-3. **Dotfiles**: `dots/` copied into `$HOME` (anything replaced is backed up to `~/.local/state/archane/backup/`), then zsh.
-4. **Switch Hyprland to archane**: `~/.config/hypr` → symlink to `hypr/`, verified with `Hyprland --verify-config`.
-5. **Post-install** (each step skips what's already done):
-   - Neovim config, tmux plugin manager, npm tools; Acer Predator driver (Acer gaming laptops only)
-   - feature packages end-4 doesn't install: `tmux github-cli docker satty grim ffmpeg easyeffects`, AUR: `gradia zen-browser-bin`
-   - Docker: enable the service, add you to the `docker` group
-   - keyboard click sounds: builds the player (sound pack ships in `dots/.config/wayclick/`)
-
-Then **log out and in** with the regular "Hyprland" session (not UWSM). By hand, if you want them:
-`gh auth login` (PR reviews tab), Ollama + a model (AI summary of selected text).
-
-## Using it
-
-| | |
-|---|---|
-| **Super+/** | floating cheatsheet: live keybinds + shell command palette (Ctrl+Tab switches) |
-| **Super+Backspace** | session actions in the notch (arrows + Enter) |
-| **Super+Esc** | notch dashboard (Home, AI, Quick, Tools, Notes, Media, PRs) |
-| **Super+Alt+N** / **Super+G** | notification list / GitHub PR reviews |
-| **Ctrl+Super+D** | Docker / Podman container picker (also: click the 📦 in the island) |
-| **Super+K** | keyboard click sounds |
-| **Print** | region screenshot → preview card (Copy / Edit / Folder / Delete) |
-| **Ctrl+Super+R** | restart the shell |
-| **Ctrl+Super+Alt+F12** | switch to end-4's config and back |
-
-The **dynamic island** hugs its content with the time in the middle: indicators (music, Docker,
-mutes, keep-awake, night light, VPN, notifications, …) are shared out between both sides. Running
-timers (Pomodoro, countdown, stopwatch - notch **Tools**) sit in their own pills beside it.
-
-Your own keybinds go in `~/.config/hypr/custom/keybinds.lua` (that's `hypr/custom/` here).
-
-## How the layers stack
-
-| Layer | Comes from | Notes |
-|---|---|---|
-| Packages, `ii` shell, end-4's Hyprland config | end-4 (`~/.cache/archane/dots-hyprland`) | its Hyprland config lives in `~/.config/hypr-end4` |
-| My Hyprland config | `hypr/` (complete tree, none of end-4's defaults loaded) | `~/.config/hypr` → symlink to this dir |
-| Shell base | end4-pC at `PC_REF` | — |
-| Edits to pC files | `quickshell/patches/*.patch` | applied with `git am --3way` |
-| New QML files / scripts / assets | `quickshell/overlay/` | copied over the result |
-| My other dotfiles | `dots/` (only files that differ from end-4) | copied into `$HOME` after end-4 installs |
-
-### Switching Hyprland configs
-
-```bash
-archane hypr toggle          # or Ctrl+Super+Alt+F12 in either config
-archane hypr use end4        # end-4's config + its qsConfig (ii)
-archane hypr use archane     # my config + qsConfig "archane"
-```
-
-`~/.config/hypr` is a symlink, so Hyprland, hypridle, hyprlock, matugen and quickshell keep using
-the usual path. A switch re-points it, carries the generated files (`colors.lua`, hyprlock colours,
-monitors/workspaces) across, runs `Hyprland --verify-config` (refusing the switch on errors), then
-reloads Hyprland and restarts quickshell/hypridle. Startup execs and plugins apply on the next login.
-
-Because `~/.config/hypr` points straight at `hypr/` here, editing the live config edits the repo.
-end-4's installer always runs with the link pointing at `hypr-end4`, so it can't touch `hypr/`.
-
-## Maintaining it
-
-`~/.config/quickshell/archane` is **generated** - every `archane build` recreates it. Never edit it.
-
-| Changing… | Edit | Then |
-|---|---|---|
-| a **new** shell file | `quickshell/overlay/<same path as in the shell>` | `archane build` |
-| an **existing** end4-pC file | `archane edit` → change it in `.work/end4-pC` → `git commit` there → `archane save` | `archane build` |
-| Hyprland config / keybinds | `hypr/` (already live through the symlink) | `hyprctl reload` |
-| other dotfiles | edit live, then `archane dots pull` | — |
-| packages / setup steps | `bin/archane`: `ARCHANE_PACKAGES`, `ARCHANE_AUR_PACKAGES`, `post_*` | — |
-
-Rule of thumb: if pC already has the file, change it with a **patch** (you keep getting pC's fixes);
-if the file is new, put it in the **overlay**. After `archane build`, Ctrl+Super+R. Then commit and
-push - only committed work reaches a fresh machine.
-
-`.work/end4-pC` is an editable pC checkout with one commit per patch on top of the pinned commit.
-`archane save` exports those commits to `quickshell/patches/` and refuses while that checkout has
-uncommitted changes.
-
-```bash
-archane edit                 # editable pC checkout at .work/end4-pC, my patches as commits
-git -C .work/end4-pC commit -am "bar: notch hover"   # one commit = one patch
-archane save                 # commits → quickshell/patches/
-archane build                # compose + install the shell; then Ctrl+Super+R
-archane dots pull            # copy live edits of tracked dotfiles back into dots/
-archane zsh                  # oh-my-zsh + plugins, login shell
-archane post-install         # the post-install steps above; skips what's done
-archane status               # pins, patches, overlay, dotfiles, active Hyprland config
-```
-
-### When end4-pC updates
-
-```bash
-archane sync pc              # move the pin to pC's latest (or: archane sync pc <commit>)
-```
-
-It lists the new commits and replays my patches onto them. Clean → patches re-saved, new pin
-written to `upstream.lock`. Conflict → it lists the files: fix them in `.work/end4-pC`,
-`git add`, `git rebase --continue` there, then `archane sync --continue`
-(or back out: `git -C .work/end4-pC rebase --abort`). Then `archane build`, test, commit.
-
-Overlay files aren't replayed like patches: if pC renames something an overlay file uses, the build
-still succeeds but the shell logs errors at load. Always restart and check after an update.
-
-### When end-4 updates
-
-```bash
-archane sync end4            # move the end-4 pin
-archane install --update     # apply it (install-files + build + hypr), no full installer
-```
-
-My Hyprland config is a complete copy, so end-4's config changes don't reach it automatically:
-`sync` prints what end-4 changed in its Hyprland config - copy what you want into `hypr/` by hand.
-It also warns when end-4 changed a dotfile I override in `dots/`. `archane sync` alone does both
-(end-4 first, then pC).
-
-### Rolling back
-
-Set an older commit in `upstream.lock`, then `archane build` (pC) or `archane install --update`
-(end-4). `git log upstream.lock` has every past pin.
-
-The in-shell "update dots" button (pC's `DotsUpdater`) is patched to run `archane sync pc && archane build`.
-
-### Gotchas
-
-- **Two accounts on one machine**: never write to a fixed `/tmp/...` path or find processes with
-  `pidof` - use per-user paths (`/tmp/quickshell-$USER`, `$XDG_RUNTIME_DIR`) and `pgrep -u "$USER"`.
-- The shell's scripts need `ILLOGICAL_IMPULSE_VIRTUAL_ENV` (set in `hypr/hyprland/env.lua`);
-  without it wallpaper colours and the kitty theme silently break.
-- Never set `HYPRLAND_CONFIG` - it makes Hyprland ignore `hyprland.lua`.
-- In QML, don't name your own properties `left`, `icon`, … - clashing with a built-in property
-  stops the whole shell from loading. Check with `qs log` after a build.
-
-## Secrets
+## • secrets •
 
 Never commit tokens. `~/.config/zsh/secrets.zsh` (untracked, mode 600) is sourced by `.zshrc`.

@@ -176,7 +176,7 @@ cmd_build() {
 	rsync -a --delete "$out/" "$target/"
 	ok "Installed shell to $target"
 	if pgrep -x qs >/dev/null || pgrep -x quickshell >/dev/null; then
-		info "Reload with: killall qs; qs -c archane & disown   (or Ctrl+Super+R)"
+		info "Reload with: Super+Alt+B   (or: killall qs; qs -c archane & disown)"
 	fi
 }
 
