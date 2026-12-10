@@ -4,14 +4,17 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 import qs.modules.common
+import qs.modules.common.functions
 
 /**
  * archane: runtime control for the hyprglass Hyprland plugin (frosted glass),
  * which hypr/hyprland/plugins.lua configures at startup when it's loaded.
  *
  * - available: the plugin is loaded (hyprpm); the quick toggle reads "Not installed" otherwise.
- * - enabled: session-scoped on/off. plugins.lua turns the effect on at every
- *   Hyprland start; a config reload also resets it, so the state is re-applied.
+ * - enabled: on/off, saved in ~/.local/state/quickshell/user/hyprglass.json so
+ *   it survives shell reloads and Hyprland restarts. plugins.lua turns the
+ *   effect on at every Hyprland start (and a config reload resets it), so the
+ *   saved state is re-applied whenever the plugin shows up.
  * - The glass tint follows the live Material You theme: the primary colour is
  *   pushed as a subtle tint whenever the palette changes.
  */
@@ -19,6 +22,7 @@ Singleton {
     id: root
     property bool available: false
     property bool enabled: true
+    readonly property string statePath: FileUtils.trimFileProtocol(`${Directories.state}/user/hyprglass.json`)
 
     // ~13% alpha of the theme primary: enough to tie the glass to the palette
     // without staining what's behind it.
@@ -29,9 +33,15 @@ Singleton {
         Quickshell.execDetached(["hyprctl", "eval", `if hl.plugin.hyprglass then ${lua} end`]);
     }
 
+    // Push the on/off state to Hyprland (no save)
+    function applyEnabled() {
+        root.evalLua(`hl.plugin.hyprglass.config({ enabled = ${root.enabled} })`);
+    }
+
     function setEnabled(on) {
         root.enabled = on;
-        root.evalLua(`hl.plugin.hyprglass.config({ enabled = ${on} })`);
+        root.applyEnabled();
+        stateFile.setText(JSON.stringify({ enabled: on }));
     }
 
     function toggle() {
@@ -57,7 +67,7 @@ Singleton {
     // After a config reload plugins.lua has reset the preset: put our state back
     function reapply() {
         root.applyThemeTint();
-        if (root.available && !root.enabled) root.setEnabled(false);
+        if (root.available && !root.enabled) root.applyEnabled();
     }
 
     Process {
@@ -67,9 +77,22 @@ Singleton {
             onStreamFinished: {
                 const was = root.available;
                 root.available = /hyprglass/i.test(text);
-                if (root.available && !was) root.applyThemeTint();
+                if (root.available && !was) root.reapply();
             }
         }
+    }
+
+    FileView {
+        id: stateFile
+        path: Qt.resolvedUrl(root.statePath)
+        onLoaded: {
+            try {
+                const saved = JSON.parse(stateFile.text());
+                if (typeof saved.enabled === "boolean") root.enabled = saved.enabled;
+            } catch (e) {}
+            if (root.available && !root.enabled) root.applyEnabled();
+        }
+        // No file yet: keep the default (on)
     }
 
     Connections {
