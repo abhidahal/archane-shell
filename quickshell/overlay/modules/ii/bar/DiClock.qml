@@ -36,6 +36,9 @@ Item {
         || Config.options.bar.dynamicIsland.rightWidget === "clockWidget"
     readonly property bool musicPlaying: diClockRoot.di.activePlayer?.isPlaying ?? false
     readonly property string musicStyle: Config.options.bar.dynamicIsland.visualizerStyle ?? "dots"
+    // Starts the HyprGlass service at shell start (QML singletons load lazily),
+    // so the glass tint follows the theme without opening Quick settings first.
+    readonly property bool glassLoaded: HyprGlass.available
 
     GameModeToggle { id: gameMode }
 

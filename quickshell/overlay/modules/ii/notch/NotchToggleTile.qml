@@ -9,7 +9,7 @@ import qs.modules.ii.settings
 // archane: one quick toggle as an end4-pC dashboard toggle card, used by the
 // notch's Quick settings and Home tabs. `type` is a pC quick-toggle id
 // (network, bluetooth, idleInhibitor, …) or an archane one (shaders,
-// compositorLayout, docker). › / right-click opens its detail panel
+// compositorLayout, docker, hyprglass). › / right-click opens its detail panel
 // (GlobalStates.notchDetail, shown by NotchDetailHost).
 DashboardToggleCard {
     id: tile
@@ -93,6 +93,7 @@ DashboardToggleCard {
             case "shaders": return shadersToggle;
             case "compositorLayout": return layoutToggle;
             case "docker": return dockerToggle;
+            case "hyprglass": return hyprglassToggle;
             default: return null;
             }
         }
@@ -119,5 +120,6 @@ DashboardToggleCard {
     Component { id: shadersToggle; ShadersToggle {} }
     Component { id: layoutToggle; CompositorLayoutToggle {} }
     Component { id: dockerToggle; DockerToggle {} }
+    Component { id: hyprglassToggle; HyprglassToggle {} }
 
 }

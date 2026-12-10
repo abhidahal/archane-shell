@@ -41,7 +41,7 @@ to open the Tools tab.
 |---|---|
 | **Home** | greeting, uptime, toggles for Docker, keep-awake, layout and power profile |
 | **AI** | chat with Gemini, OpenAI-compatible, Mistral or Ollama models |
-| **Quick** | Wi-Fi, Bluetooth, audio devices, night light, VPN, screen shaders, power profile |
+| **Quick** | Wi-Fi, Bluetooth, audio devices, night light, VPN, screen shaders, power profile, glass effect (with hyprglass) |
 | **Tools** | screenshot, record, OCR, Lens, translate, colour picker, clipboard, emoji, song recognition, on-screen keyboard · a developer converter · **Pomodoro / Stopwatch / Countdown** |
 | **Notes** | quick notes |
 | **Media** | player controls plus per-app output and input mixers |

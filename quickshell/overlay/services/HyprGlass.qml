@@ -1,0 +1,106 @@
+pragma Singleton
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Hyprland
+import qs.modules.common
+
+/**
+ * archane: runtime control for the hyprglass Hyprland plugin (frosted glass),
+ * which hypr/hyprland/plugins.lua configures at startup when it's loaded.
+ *
+ * - available: the plugin is loaded (hyprpm); the quick toggle hides otherwise.
+ * - enabled: session-scoped on/off. plugins.lua turns the effect on at every
+ *   Hyprland start; a config reload also resets it, so the state is re-applied.
+ * - The glass tint follows the live Material You theme: the primary colour is
+ *   pushed as a subtle tint whenever the palette changes.
+ */
+Singleton {
+    id: root
+    property bool available: false
+    property bool enabled: true
+
+    // ~13% alpha of the theme primary: enough to tie the glass to the palette
+    // without staining what's behind it.
+    readonly property real tintAlpha: 0.13
+
+    function evalLua(lua) {
+        // Guarded so a missing plugin no-ops instead of erroring
+        Quickshell.execDetached(["hyprctl", "eval", `if hl.plugin.hyprglass then ${lua} end`]);
+    }
+
+    function setEnabled(on) {
+        root.enabled = on;
+        root.evalLua(`hl.plugin.hyprglass.config({ enabled = ${on} })`);
+    }
+
+    function toggle() {
+        root.setEnabled(!root.enabled);
+    }
+
+    function toRgbaHex(color, alpha) {
+        const to2 = c => Math.round(c * 255).toString(16).padStart(2, "0");
+        return `0x${to2(color.r)}${to2(color.g)}${to2(color.b)}${to2(alpha)}`;
+    }
+
+    function applyThemeTint() {
+        if (!root.available) return;
+        const tint = root.toRgbaHex(Appearance.m3colors.m3primary, root.tintAlpha);
+        root.evalLua(`hl.plugin.hyprglass.config({ tint_color = ${tint} })`);
+    }
+
+    // After a config reload plugins.lua has reset the preset: put our state back
+    function reapply() {
+        root.applyThemeTint();
+        if (root.available && !root.enabled) root.setEnabled(false);
+    }
+
+    Process {
+        id: detect
+        command: ["hyprctl", "-j", "plugin", "list"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const was = root.available;
+                root.available = /hyprglass/i.test(text);
+                if (root.available && !was) root.applyThemeTint();
+            }
+        }
+    }
+
+    Connections {
+        target: Appearance.m3colors
+        function onM3primaryChanged() {
+            themeTintDebounce.restart();
+        }
+    }
+
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            if (event.name === "configreloaded") reloadDebounce.restart();
+        }
+    }
+
+    // matugen updates land as a burst of colour changes
+    Timer {
+        id: themeTintDebounce
+        interval: 500
+        onTriggered: root.applyThemeTint()
+    }
+
+    Timer {
+        id: reloadDebounce
+        interval: 500
+        onTriggered: {
+            detect.running = true;
+            root.reapply();
+        }
+    }
+
+    // First check once the compositor is settled (plugins load at startup)
+    Timer {
+        interval: 3000
+        running: true
+        onTriggered: detect.running = true
+    }
+}

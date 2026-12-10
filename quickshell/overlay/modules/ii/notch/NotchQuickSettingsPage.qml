@@ -23,11 +23,11 @@ Item {
     readonly property var knownTypes: ["network", "bluetooth", "idleInhibitor", "easyEffects", "nightLight", "darkMode",
         "cloudflareWarp", "gameMode", "screenSnip", "colorPicker", "onScreenKeyboard", "mic", "audio",
         "notifications", "powerProfile", "musicRecognition", "antiFlashbang", "vpn", "shaders",
-        "compositorLayout", "docker"]
+        "compositorLayout", "docker", "hyprglass"]
     // Shown on other tabs instead: Home (system tiles) and Media (audio mixers)
     readonly property var elsewhere: ["docker", "idleInhibitor", "compositorLayout", "powerProfile", "audio", "mic"]
     // Always shown here; unavailable ones (e.g. WARP without warp-cli) hide themselves
-    readonly property var alwaysShown: ["notifications", "gameMode", "cloudflareWarp", "shaders"]
+    readonly property var alwaysShown: ["notifications", "gameMode", "cloudflareWarp", "shaders", "hyprglass"]
     readonly property var configured: {
         const list = (Config.options.sidebar.quickToggles.android.toggles ?? [])
             .filter(t => root.knownTypes.includes(t.type) && !root.elsewhere.includes(t.type));
