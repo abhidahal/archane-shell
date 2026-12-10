@@ -9,7 +9,7 @@ import qs.modules.common
  * archane: runtime control for the hyprglass Hyprland plugin (frosted glass),
  * which hypr/hyprland/plugins.lua configures at startup when it's loaded.
  *
- * - available: the plugin is loaded (hyprpm); the quick toggle hides otherwise.
+ * - available: the plugin is loaded (hyprpm); the quick toggle reads "Not installed" otherwise.
  * - enabled: session-scoped on/off. plugins.lua turns the effect on at every
  *   Hyprland start; a config reload also resets it, so the state is re-applied.
  * - The glass tint follows the live Material You theme: the primary colour is
@@ -36,6 +36,11 @@ Singleton {
 
     function toggle() {
         root.setEnabled(!root.enabled);
+    }
+
+    // Re-detect the plugin (e.g. after hyprpm enable without a re-login)
+    function recheck() {
+        detect.running = true;
     }
 
     function toRgbaHex(color, alpha) {
