@@ -175,7 +175,7 @@ cmd_build() {
 	mkdir -p "$target"
 	rsync -a --delete "$out/" "$target/"
 	ok "Installed shell to $target"
-	if pgrep -x qs >/dev/null || pgrep -x quickshell >/dev/null; then
+	if pgrep -u "$USER" -x qs >/dev/null || pgrep -u "$USER" -x quickshell >/dev/null; then
 		info "Reload with: Super+Alt+B   (or: killall qs; qs -c archane & disown)"
 	fi
 }
@@ -248,7 +248,7 @@ add_end4_toggle_bind() {
 	local f="$HYPR_END4/custom/keybinds.lua"
 	mkdir -p "$(dirname "$f")"
 	touch "$f"
-	grep -qF "$END4_TOGGLE_MARK" "$f" && return
+	grep -qF -- "$END4_TOGGLE_MARK" "$f" && return # mark starts with "--"
 	cat >>"$f" <<-'EOF'
 
 	-- archane: toggle Hyprland config (switch back to the archane config)
@@ -257,20 +257,20 @@ add_end4_toggle_bind() {
 }
 
 restart_session_bits() { # live-apply a switch inside a running Hyprland
-	pgrep -x Hyprland >/dev/null || return 0
+	pgrep -u "$USER" -x Hyprland >/dev/null || return 0 # -u: other accounts' sessions aren't ours
 	hyprctl reload >/dev/null 2>&1 || warn "hyprctl reload failed"
 	local qs
 	qs=$(profile_qs_config "$(readlink -f "$HYPR_LINK")")
 	if [[ -d $CONF/quickshell/$qs ]]; then
-		pkill -x qs 2>/dev/null || true
-		pkill -x quickshell 2>/dev/null || true
+		pkill -u "$USER" -x qs 2>/dev/null || true
+		pkill -u "$USER" -x quickshell 2>/dev/null || true
 		sleep 0.3
 		setsid -f qs -c "$qs" >/dev/null 2>&1 </dev/null
 	else
 		warn "quickshell config '$qs' not found in $CONF/quickshell; leaving the shell running"
 	fi
-	if pgrep -x hypridle >/dev/null; then
-		pkill -x hypridle || true
+	if pgrep -u "$USER" -x hypridle >/dev/null; then
+		pkill -u "$USER" -x hypridle || true
 		setsid -f hypridle >/dev/null 2>&1 </dev/null
 	fi
 	command -v notify-send >/dev/null && notify-send -a archane "Hyprland config: $(current_profile)" \
@@ -337,18 +337,68 @@ with_end4_hypr() {
 # ── other dotfiles ──────────────────────────────────────────────────────────
 dots_files() { (cd "$DOTS" && find . \( -type f -o -type l \) -printf '%P\n'); }
 
+# Dotfiles are symlinked into dots/, so editing them edits the repo, except
+# these (paths relative to $HOME, bash globs), which programs rewrite: matugen
+# output, KDE/Qt and app state, fish's own files. Those are copied only when
+# missing (the app owns them after that); bring app changes back with
+# `archane dots pull`.
+DOTS_COPY_ONLY=(
+	# generated from the wallpaper (matugen)
+	.config/gtk-3.0/gtk.css .config/gtk-4.0/gtk.css .config/fuzzel/fuzzel_theme.ini
+	.config/lazygit/theme.yml '.config/gh-dash/*'
+	# KDE / Qt / GTK settings written by apps
+	.config/kdeglobals .config/Trolltech.conf .config/QtProject.conf .config/dolphinrc
+	.config/kactivitymanagerdrc .config/kdialogrc .config/kiorc .config/baloofileinformationrc
+	.config/gtkrc .config/gtkrc-2.0
+	# apps that save their own settings
+	.config/htop/htoprc .config/qalculate/qalc.cfg '.config/pavucontrol-qt/*' .config/nwg-displays/config
+	.config/gedit/accels .config/gh/config.yml '.config/easyeffects/*' '.config/dusky/settings/*'
+	.config/acerSense/.keyboard_cache
+	# fish and system tools
+	.config/fish/fish_variables '.config/fish/conf.d/fish_frozen_*'
+	.config/mimeapps.list .config/user-dirs.dirs .config/user-dirs.locale
+)
+
+dots_copy_only() { # dots_copy_only PATH: listed in DOTS_COPY_ONLY?
+	local pat
+	for pat in "${DOTS_COPY_ONLY[@]}"; do
+		# shellcheck disable=SC2053 # glob match on purpose
+		[[ $1 == $pat ]] && return 0
+	done
+	return 1
+}
+
 dots_install() {
 	[[ -d $DOTS ]] || return 0
-	local bak f n=0
+	local bak f dst src n=0 linked=0 copied=0 kept=0
 	bak="$STATE/backup/dots-$(date +%Y%m%d-%H%M%S)"
 	while read -r f; do
-		if [[ -e $HOME/$f ]] && ! cmp -s "$DOTS/$f" "$HOME/$f"; then
-			install -D -m600 "$HOME/$f" "$bak/$f"
+		src="$DOTS/$f" dst="$HOME/$f"
+		# Already linked here: nothing to do
+		[[ -L $dst && $(readlink "$dst") == "$src" ]] && { linked=$((linked + 1)); continue; }
+		# App-written files are only seeded: once there, the app owns them
+		# (bring its changes back with: archane dots pull)
+		if dots_copy_only "$f" && [[ -f $dst && ! -L $dst ]]; then kept=$((kept + 1)); continue; fi
+		# Back up what we replace, unless it's identical
+		if [[ -e $dst ]] && ! cmp -s "$src" "$dst"; then
+			install -D -m600 "$dst" "$bak/$f"
 			n=$((n + 1))
 		fi
+		mkdir -p "$(dirname "$dst")"
+		# Copy app-written files; also never link through a symlinked folder
+		# (it could point into another repo)
+		if dots_copy_only "$f" || [[ -L $(dirname "$dst") ]]; then
+			[[ -L $dst ]] && rm -f "$dst"
+			cp -p "$src" "$dst"
+			copied=$((copied + 1))
+		else
+			ln -sfn "$src" "$dst"
+			linked=$((linked + 1))
+		fi
 	done < <(dots_files)
-	rsync -a "$DOTS/" "$HOME/"
-	ok "Installed dotfiles ($n changed file(s) backed up to ${bak/#$HOME/\~})"
+	local note=""
+	((n)) && note="; $n changed file(s) backed up to ${bak/#$HOME/\~}"
+	ok "Dotfiles: $linked linked to ${DOTS/#$HOME/\~}, $copied copied, $kept app-written left as they are$note"
 }
 
 dots_pull() { # copy live edits of tracked dotfiles back into the repo
@@ -883,7 +933,7 @@ cmd_help() {
 	  hypr toggle                     switch Hyprland between archane and end-4's config (Ctrl+Super+Alt+F12)
 	  hypr use archane|end4           switch to a specific config
 	  hypr status|verify              show the active config / run Hyprland --verify-config
-	  dots [install|pull]             copy dots/ into \$HOME, or pull live edits back into dots/
+	  dots [install|pull]             link dots/ into \$HOME (app-written files copied), or pull app edits back
 	  zsh                             install/update oh-my-zsh + plugins, set zsh as login shell
 	  grub                            apply the Archane boot menu (GRUB) theme
 	  gdm                             install + enable GDM if no login screen is set up

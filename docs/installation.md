@@ -42,7 +42,7 @@ without a terminal they're skipped and print the command to run later.
 |---|---|---|
 | **1. end-4's installer** | runs end-4/dots-hyprland's `./setup install` at the pinned commit: packages, fonts, the shell's Python venv (`~/.local/state/quickshell/.venv`), and end-4's Hyprland config in `~/.config/hypr-end4` | its prompts are end-4's own |
 | **2. Build the shell** | fetches end4-pC at the pinned commit, applies every patch in `quickshell/patches/`, copies `quickshell/overlay/` on top → `~/.config/quickshell/archane` | |
-| **3. Dotfiles** | copies `dots/` into `$HOME` (anything it replaces is backed up to `~/.local/state/archane/backup/dots-<date>/`), then installs zsh and the tools its config uses (`starship zoxide atuin fzf eza bat duf yazi fd ripgrep nvm nodejs npm lazygit qrencode less`) and sets it up: oh-my-zsh, plugins, login shell | |
+| **3. Dotfiles** | symlinks `dots/` into `$HOME`, so editing a config edits the repo; files that programs rewrite (wallpaper colours, KDE/Qt and app settings) are copied instead. Anything it replaces is backed up to `~/.local/state/archane/backup/dots-<date>/`. It then installs zsh and the tools its config uses (`starship zoxide atuin fzf eza bat duf yazi fd ripgrep nvm nodejs npm lazygit qrencode less`) and sets it up: oh-my-zsh, plugins, login shell | |
 | **4. Hyprland → archane** | makes `~/.config/hypr` a symlink to `~/archane/hypr` and checks it with `Hyprland --verify-config` | also links `archane` into `~/.local/bin` |
 | **5. Post-install** | the optional extras below; each one skips itself if it's already done | `archane post-install` re-runs them |
 
@@ -79,7 +79,7 @@ without a terminal they're skipped and print the command to run later.
 archane install --update     # refresh end-4's files (not its full installer), rebuild, relink
 archane install --skip-end4  # everything except end-4's installer
 archane build                # rebuild just the shell
-archane dots install         # copy dots/ again (backs up what it replaces)
+archane dots install         # link dots/ again (backs up what it replaces)
 archane post-install         # just the extras
 archane status               # what's pinned, built and active
 ```

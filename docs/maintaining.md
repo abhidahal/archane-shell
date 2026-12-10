@@ -15,7 +15,7 @@
 | Edits to end4-pC files | `quickshell/patches/*.patch`, applied with `git am --3way` | `~/.config/quickshell/archane` |
 | New shell files | `quickshell/overlay/`, copied on top | `~/.config/quickshell/archane` |
 | Hyprland config | `hypr/`, a complete tree (none of end-4's defaults are loaded) | `~/.config/hypr`, a **symlink** to `hypr/` |
-| Other dotfiles | `dots/` (only files that differ from end-4's) | copied into `$HOME` |
+| Other dotfiles | `dots/` (only files that differ from end-4's) | symlinked into `$HOME`; app-written ones (`DOTS_COPY_ONLY` in `bin/archane`) copied |
 
 Both pins live in `upstream.lock`; `archane sync` moves them forward.
 
@@ -33,7 +33,7 @@ Two rules follow from this:
 | a **new** shell file (widget, service, script) | `quickshell/overlay/`, at the same path it has in the shell | `archane build` |
 | an **existing** end4-pC file | it in `.work/end4-pC` (see below) | `archane save`, `archane build` |
 | Hyprland config or keybinds | `hypr/` (already live through the symlink) | `hyprctl reload` |
-| other dotfiles | the live file in `$HOME` | `archane dots pull` |
+| other dotfiles | the live file in `$HOME` (it's a symlink into `dots/`) | nothing, just commit. App-written ones: `archane dots pull` |
 | packages or setup steps | `bin/archane`: `ARCHANE_PACKAGES`, `ARCHANE_AUR_PACKAGES`, the `post_*` functions | nothing |
 | docs | `docs/`, `README.md` | `bin/gen-keybindings-doc` if binds changed |
 
@@ -59,8 +59,8 @@ Name the files in `git commit -- <files>` so stray experiments don't end up in a
 
 ```bash
 archane build [--dry-run]    # compose and install the shell
-archane dots pull            # copy live edits of tracked dotfiles back into dots/
-archane dots install         # copy dots/ into $HOME (backs up what it replaces)
+archane dots pull            # copy app-written dotfiles (gtk.css, htoprc, ...) back into dots/
+archane dots install         # link dots/ into $HOME, seed app-written ones (backs up what it replaces)
 archane hypr toggle          # archane ⇄ end-4 config (Ctrl+Super+Alt+F12)
 archane hypr verify          # Hyprland --verify-config on the active config
 archane post-install         # re-run the post-install extras

@@ -98,7 +98,7 @@ archane (this repo)
   quickshell/patches/   edits to end4-pC's own files, one patch per change ┐
   quickshell/overlay/   new files end4-pC doesn't have                      ┘→ ~/.config/quickshell/archane
   hypr/                 the Hyprland config (Lua)                           → ~/.config/hypr (symlink)
-  dots/                 other dotfiles                                      → copied into $HOME
+  dots/                 other dotfiles                                      → symlinked into $HOME
   docs/                 these guides
   bin/archane           install · build · sync · status
 ```
