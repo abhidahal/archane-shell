@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: razorchained <shresthaanish986@gmail.com>
 Date: Mon, 7 Dec 2026 23:52:53 +0545
-Subject: [PATCH 13/34] notch: dashboard in the center notch while the dynamic
+Subject: [PATCH 13/37] notch: dashboard in the center notch while the dynamic
  island is on
 
 Click the island (or the notch shortcuts) to open a dashboard built from

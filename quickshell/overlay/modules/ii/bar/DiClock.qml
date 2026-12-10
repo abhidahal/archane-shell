@@ -41,6 +41,8 @@ Item {
     readonly property bool glassLoaded: HyprGlass.available
     // Same for alarms: they must fire even if the timer widget was never opened.
     readonly property int alarmCount: AlarmService.alarms.length
+    // And calendar sync (Google Calendar), so it syncs and notifies in the background.
+    readonly property bool calendarLoaded: CalendarEvents.usingGoogle
 
     GameModeToggle { id: gameMode }
 

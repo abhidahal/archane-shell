@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: razorchained <shresthaanish986@gmail.com>
 Date: Wed, 9 Dec 2026 22:49:37 +0545
-Subject: [PATCH 32/34] island: track-change popup shows the waveform on the
+Subject: [PATCH 32/37] island: track-change popup shows the waveform on the
  left (dots or wave), art and title after it
 
 

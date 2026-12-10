@@ -1,0 +1,363 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: abhidahal <87414003+abhidahal@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 21:21:22 +0545
+Subject: [PATCH 37/37] calendar: Google Calendar sync, events in the Home
+ calendar, settings
+
+
+diff --git a/modules/common/Config.qml b/modules/common/Config.qml
+index 6e1f79ca..bd66d097 100644
+--- a/modules/common/Config.qml
++++ b/modules/common/Config.qml
+@@ -658,6 +658,24 @@ Singleton {
+             property JsonObject calendar: JsonObject {
+                 property string locale: "en-GB"
+                 property string mode: "ad" // archane: "ad" (Gregorian) or "bs" (Bikram Sambat, Nepali)
++                // archane: Google Calendar sync (services/GoogleCalendarEvents.qml)
++                property JsonObject google: JsonObject {
++                    property bool enable: false
++                    property string calendarId: "primary"
++                    property list<string> selectedCalendarIds: []
++                    // Set once a default calendar has been auto-picked (or the user toggled one).
++                    // After that an empty selectedCalendarIds means "show nothing", not "pick a default".
++                    property bool selectionInitialized: false
++                    // Hide Google events from the calendar without disconnecting or stopping sync
++                    property bool showEvents: true
++                    property string createCalendarId: ""
++                    property int syncIntervalMinutes: 10
++                    property bool autoSync: true
++                    property bool notifyTodayOnInitialSync: true
++                    // Delay (ms) before the cached state is parsed at launch, so a large
++                    // cache loads after the shell has painted instead of freezing it
++                    property int startupLoadDelayMs: 800
++                }
+             }
+ 
+             property JsonObject conflictKiller: JsonObject {
+diff --git a/modules/common/Directories.qml b/modules/common/Directories.qml
+index 86c74a18..95721fac 100644
+--- a/modules/common/Directories.qml
++++ b/modules/common/Directories.qml
+@@ -42,6 +42,9 @@ Singleton {
+     property string shellConfigName: "config.json"
+     property string shellConfigPath: `${Directories.shellConfig}/${Directories.shellConfigName}`
+ 	property string todoPath: FileUtils.trimFileProtocol(`${Directories.state}/user/todo.json`)
++	// archane: calendar events (local) and the Google Calendar sync cache
++	property string calendarEventsPath: FileUtils.trimFileProtocol(`${Directories.state}/user/calendar_events.json`)
++	property string googleCalendarStatePath: FileUtils.trimFileProtocol(`${Directories.state}/user/google_calendar_state.json`)
+ 	property string notesPath: FileUtils.trimFileProtocol(`${Directories.state}/user/notes.txt`)
+     property string desktopNotesPath: FileUtils.trimFileProtocol(`${Directories.state}/user/desktopnotes.txt`)
+ 	property string conflictCachePath: FileUtils.trimFileProtocol(`${Directories.cache}/conflict-killer`)
+diff --git a/modules/ii/settings/DashboardHomePage.qml b/modules/ii/settings/DashboardHomePage.qml
+index 92ae4a37..b3c3238a 100644
+--- a/modules/ii/settings/DashboardHomePage.qml
++++ b/modules/ii/settings/DashboardHomePage.qml
+@@ -3,6 +3,7 @@ import QtQuick.Controls
+ import QtQuick.Layouts
+ import Qt.labs.folderlistmodel
+ import Qt5Compat.GraphicalEffects
++import Quickshell
+ import qs
+ import qs.services
+ import qs.modules.common
+@@ -25,7 +26,7 @@ Item {
+     readonly property string avatarPath: Config.options.profile.avatarPath !== "" && Config.options.profile.avatarPicture !== ""
+         ? Config.options.profile.avatarPicture
+         : `${FileUtils.trimFileProtocol(Directories.home)}/.face`
+-    readonly property bool typing: flip.showBack || tasksCard.adding
++    readonly property bool typing: flip.showBack || tasksCard.adding || root.addingEvent
+     readonly property int pendingTasks: Todo.list.filter(t => !t.done).length
+ 
+     readonly property string greeting: {
+@@ -61,6 +62,29 @@ Item {
+         try { return BsCalendar.formatDate(BsCalendar.toBikFromDate(date)); } catch (e) { return ""; }
+     }
+ 
++    // archane: calendar events (local + Google Calendar, services/CalendarEvents.qml)
++    property bool addingEvent: false
++    readonly property var selectedEvents: CalendarEvents.eventsByDate[dateKey(selectedDate)] ?? []
++    onSelectedDateChanged: addingEvent = false
++
++    function dateKey(date) {
++        const pad = n => String(n).padStart(2, "0");
++        return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
++    }
++
++    function addEventForSelected(title) {
++        const text = String(title ?? "").trim();
++        if (text === "") return;
++        const key = dateKey(selectedDate);
++        if (CalendarEvents.hasWritableGoogleCalendar) {
++            const calendarId = Config.options.calendar.google.createCalendarId
++                || (GoogleCalendarEvents.writableSelectedCalendars()[0]?.id ?? "");
++            CalendarEvents.addEvent(key, text, "", calendarId, "google");
++        } else {
++            CalendarEvents.addEvent(key, text, "", "", "local");
++        }
++    }
++
+     function goToToday() {
+         viewMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+         bsShift = 0;
+@@ -993,6 +1017,7 @@ Item {
+                                     readonly property bool isToday: root.sameDay(cellDate, root.now)
+                                     readonly property bool isSelected: root.sameDay(cellDate, root.selectedDate)
+                                     readonly property bool isWeekend: cellDate.getDay() === 0 || cellDate.getDay() === 6
++                                    readonly property var dayEvents: CalendarEvents.eventsByDate[root.dateKey(cellDate)] ?? [] // archane
+ 
+                                     Layout.fillWidth: true
+                                     Layout.fillHeight: true
+@@ -1024,6 +1049,19 @@ Item {
+                                                 : dayCell.isWeekend ? Appearance.colors.colTertiary
+                                                 : Appearance.colors.colOnLayer1
+                                         }
++
++                                        // archane: this day has events
++                                        Rectangle {
++                                            visible: dayCell.dayEvents.length > 0
++                                            anchors.horizontalCenter: parent.horizontalCenter
++                                            anchors.bottom: parent.bottom
++                                            anchors.bottomMargin: parent.height * 0.12
++                                            width: 4
++                                            height: 4
++                                            radius: 2
++                                            color: dayCell.isSelected ? Appearance.colors.colOnPrimary
++                                                : (dayCell.dayEvents[0]?.color || Appearance.colors.colPrimary)
++                                        }
+                                     }
+ 
+                                     MouseArea {
+@@ -1037,6 +1075,160 @@ Item {
+                                 }
+                             }
+                         }
++
++                        // archane: events of the selected day (local + Google Calendar)
++                        ColumnLayout {
++                            Layout.fillWidth: true
++                            spacing: 2
++
++                            RowLayout {
++                                Layout.fillWidth: true
++                                spacing: 2
++
++                                StyledText {
++                                    Layout.fillWidth: true
++                                    text: root.selectedEvents.length === 0 ? Translation.tr("No events")
++                                        : root.selectedEvents.length === 1 ? Translation.tr("1 event")
++                                        : Translation.tr("%1 events").arg(root.selectedEvents.length)
++                                    font.pixelSize: Appearance.font.pixelSize.smaller
++                                    color: Appearance.colors.colSubtext
++                                }
++
++                                Repeater {
++                                    model: [
++                                        { icon: "sync", show: GoogleCalendarEvents.providerReady, tip: Translation.tr("Sync Google Calendar"),
++                                          run: () => GoogleCalendarEvents.syncNow(false) },
++                                        { icon: "add", show: true, tip: Translation.tr("Add event"),
++                                          run: () => { root.addingEvent = true; Qt.callLater(() => eventInput.forceActiveFocus()); } }
++                                    ]
++                                    delegate: RippleButton {
++                                        required property var modelData
++                                        visible: modelData.show
++                                        implicitWidth: 28
++                                        implicitHeight: 28
++                                        buttonRadius: 14
++                                        colBackground: "transparent"
++                                        colBackgroundHover: Appearance.colors.colLayer1Hover
++                                        colRipple: Appearance.colors.colLayer1Active
++                                        downAction: () => modelData.run()
++                                        contentItem: MaterialSymbol {
++                                            anchors.centerIn: parent
++                                            text: modelData.icon
++                                            iconSize: 18
++                                            color: Appearance.colors.colOnLayer1
++                                        }
++                                        StyledToolTip { text: modelData.tip }
++                                    }
++                                }
++                            }
++
++                            // New event
++                            Rectangle {
++                                visible: root.addingEvent
++                                Layout.fillWidth: true
++                                implicitHeight: 32
++                                radius: Appearance.rounding.small
++                                color: Appearance.colors.colLayer2
++
++                                StyledText {
++                                    anchors.left: parent.left
++                                    anchors.leftMargin: 10
++                                    anchors.verticalCenter: parent.verticalCenter
++                                    visible: eventInput.text.length === 0
++                                    text: CalendarEvents.hasWritableGoogleCalendar ? Translation.tr("New event (Google Calendar), Enter to add")
++                                        : Translation.tr("New event, Enter to add")
++                                    color: Appearance.colors.colSubtext
++                                    font.pixelSize: Appearance.font.pixelSize.small
++                                }
++                                StyledTextInput {
++                                    id: eventInput
++                                    anchors.fill: parent
++                                    anchors.leftMargin: 10
++                                    anchors.rightMargin: 10
++                                    verticalAlignment: TextInput.AlignVCenter
++                                    font.pixelSize: Appearance.font.pixelSize.small
++                                    Keys.onReturnPressed: {
++                                        root.addEventForSelected(text);
++                                        text = "";
++                                        root.addingEvent = false;
++                                    }
++                                    Keys.onEscapePressed: {
++                                        text = "";
++                                        root.addingEvent = false;
++                                    }
++                                }
++                            }
++
++                            StyledListView {
++                                id: eventList
++                                visible: root.selectedEvents.length > 0
++                                Layout.fillWidth: true
++                                Layout.preferredHeight: Math.min(contentHeight, 3 * 30)
++                                clip: true
++                                spacing: 2
++                                model: ScriptModel { values: root.selectedEvents }
++
++                                delegate: RippleButton {
++                                    id: eventRow
++                                    required property var modelData
++                                    width: eventList.width
++                                    implicitHeight: 28
++                                    buttonRadius: Appearance.rounding.small
++                                    colBackground: "transparent"
++                                    colBackgroundHover: Appearance.colors.colLayer1Hover
++                                    colRipple: Appearance.colors.colLayer1Active
++                                    // Google events open in the browser
++                                    downAction: () => {
++                                        if (eventRow.modelData.htmlLink) Qt.openUrlExternally(eventRow.modelData.htmlLink);
++                                    }
++
++                                    contentItem: RowLayout {
++                                        spacing: 8
++                                        Rectangle {
++                                            implicitWidth: 3
++                                            implicitHeight: 16
++                                            radius: 2
++                                            color: eventRow.modelData.color || eventRow.modelData.calendarColor || Appearance.colors.colPrimary
++                                        }
++                                        StyledText {
++                                            visible: (eventRow.modelData.startTime ?? "") !== ""
++                                            text: eventRow.modelData.startTime ?? ""
++                                            font.pixelSize: Appearance.font.pixelSize.smaller
++                                            font.features: { "tnum": 1 }
++                                            color: Appearance.colors.colSubtext
++                                        }
++                                        StyledText {
++                                            Layout.fillWidth: true
++                                            text: eventRow.modelData.title
++                                            elide: Text.ElideRight
++                                            font.pixelSize: Appearance.font.pixelSize.small
++                                            color: Appearance.colors.colOnLayer1
++                                        }
++                                        MaterialSymbol {
++                                            visible: eventRow.modelData.isGoogle === true
++                                            text: "open_in_new"
++                                            iconSize: 14
++                                            color: Appearance.colors.colSubtext
++                                        }
++                                        RippleButton {
++                                            implicitWidth: 24
++                                            implicitHeight: 24
++                                            buttonRadius: 12
++                                            colBackground: "transparent"
++                                            colBackgroundHover: Appearance.colors.colErrorContainer
++                                            colRipple: Appearance.colors.colErrorContainerActive
++                                            downAction: () => CalendarEvents.deleteEvent(root.dateKey(root.selectedDate), eventRow.modelData.id)
++                                            contentItem: MaterialSymbol {
++                                                anchors.centerIn: parent
++                                                text: "delete"
++                                                iconSize: 14
++                                                color: Appearance.colors.colSubtext
++                                            }
++                                        }
++                                    }
++                                }
++                            }
++                        }
+                     }
+                 }
+             }
+diff --git a/modules/ii/settings/DashboardSettingsCatalog.qml b/modules/ii/settings/DashboardSettingsCatalog.qml
+index 4dc87b6a..70edb955 100644
+--- a/modules/ii/settings/DashboardSettingsCatalog.qml
++++ b/modules/ii/settings/DashboardSettingsCatalog.qml
+@@ -158,6 +158,10 @@ QtObject {
+         "interface:Custom wallpaper folder": { type: "text", get: () => Config.options.wallpaperSelector.userPath ?? "", set: v => { Config.options.wallpaperSelector.userPath = v; } },
+         "interface:Live wallpaper folder": { type: "text", get: () => Config.options.wallpaperSelector.liveWallpapersPath ?? "", set: v => { Config.options.wallpaperSelector.liveWallpapersPath = v; } },
+         "general:Calendar system": { type: "select", get: () => Config.options.calendar.mode, set: v => { Config.options.calendar.mode = v; }, options: [{ displayName: Translation.tr("Gregorian (AD)"), icon: "calendar_month", value: "ad" }, { displayName: Translation.tr("Nepali (BS)"), icon: "calendar_today", value: "bs" }] },
++        "services:Google Calendar": { type: "switch", get: () => Config.options.calendar.google.enable, set: v => { Config.options.calendar.google.enable = v; } },
++        "services:Google auto sync": { type: "switch", get: () => Config.options.calendar.google.autoSync, set: v => { Config.options.calendar.google.autoSync = v; } },
++        "services:Google show events": { type: "switch", get: () => Config.options.calendar.google.showEvents, set: v => { Config.options.calendar.google.showEvents = v; } },
++        "services:Google notify today": { type: "switch", get: () => Config.options.calendar.google.notifyTodayOnInitialSync, set: v => { Config.options.calendar.google.notifyTodayOnInitialSync = v; } },
+         "services:Video recording path": { type: "text", get: () => Config.options.screenRecord.savePath, set: v => { Config.options.screenRecord.savePath = v; } },
+         "services:Screenshot path": { type: "text", get: () => Config.options.screenSnip.savePath, set: v => { Config.options.screenSnip.savePath = v; } },
+         "services:Base URL": { type: "text", get: () => Config.options.search.engineBaseUrl, set: v => { Config.options.search.engineBaseUrl = v; } },
+@@ -728,6 +732,15 @@ QtObject {
+                 { type: "select", key: "hyprland:Presets", title: Translation.tr("Animation presets"), icon: "auto_awesome" }
+             ]
+         },
++        {
++            page: Translation.tr("Services"), title: Translation.tr("Google Calendar"), icon: "event", cards: [ // archane
++                { type: "toggle", key: "services:Google Calendar", title: Translation.tr("Enable"), icon: "event" },
++                { type: "googlecalendar", key: "services:Google Calendar account", title: Translation.tr("Google account"), icon: "event", kw: "google calendar oauth sync events" },
++                { type: "toggle", key: "services:Google auto sync", title: Translation.tr("Auto sync"), icon: "sync" },
++                { type: "toggle", key: "services:Google show events", title: Translation.tr("Show events in calendar"), icon: "calendar_month" },
++                { type: "toggle", key: "services:Google notify today", title: Translation.tr("Notify today's events"), icon: "notifications" }
++            ]
++        },
+         {
+             page: Translation.tr("Services"), title: Translation.tr("Music Recognition"), icon: "music_cast", cards: [
+                 { type: "spin", key: "services:Total duration timeout (s)", title: Translation.tr("Timeout (s)"), icon: "timer_off" },
+diff --git a/modules/ii/settings/DashboardSettingsPage.qml b/modules/ii/settings/DashboardSettingsPage.qml
+index 15ee1cfe..0fd806f3 100644
+--- a/modules/ii/settings/DashboardSettingsPage.qml
++++ b/modules/ii/settings/DashboardSettingsPage.qml
+@@ -83,6 +83,7 @@ Item {
+         if (type === "schemes" || type === "barpos") return [2, 2];
+         if (type === "weathermap") return [4, 2];
+         if (type === "webapps") return [4, 3];
++        if (type === "googlecalendar") return [4, 3]; // archane
+         if (type === "batterystyle") return [4, 2];
+         if (type === "collagelayouts") return [4, 2];
+         if (type === "timepreview") return [3, 2];
+@@ -621,6 +622,7 @@ Item {
+                             : modelData.type === "collagelayouts" ? collageLayoutsComponent
+                             : modelData.type === "weathermap" ? weatherMapComponent
+                             : modelData.type === "webapps" ? webappsComponent
++                            : modelData.type === "googlecalendar" ? googleCalendarComponent // archane
+                             : modelData.type === "batterystyle" ? batteryStyleComponent
+                             : modelData.type === "widgets" ? widgetsComponent
+                             : selectComponent
+@@ -885,6 +887,21 @@ Item {
+                             }
+                         }
+ 
++                        // archane: Google Calendar account (Services → Google Calendar)
++                        Component {
++                            id: googleCalendarComponent
++                            DashboardGoogleCalendarCard {
++                                anchors.fill: parent
++                                title: slot.modelData.title
++                                icon: slot.modelData.icon
++                                pager: root.pager
++                                staggerMs: root.staggerMs
++                                animIndex: slot.index % 6
++                                travelX: slot.modelData.travelX
++                                travelY: slot.modelData.travelY
++                            }
++                        }
++
+                         Component {
+                             id: weatherMapComponent
+                             DashboardWeatherMapCard {
