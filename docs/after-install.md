@@ -90,6 +90,7 @@ atuin sync
 The config loads [hyprpm](https://wiki.hypr.land/Plugins/Using-Plugins/) plugins at startup and
 configures **hyprglass** (frosted-glass blur) when it's installed: its tint follows the wallpaper colours, and
 Quick settings gets a **Glass effect** tile to switch it off and on. Everything works without it.
+`archane post-install` sets hyprglass up when it runs inside Hyprland; from a TTY it prints the commands.
 
 ```bash
 hyprpm update                 # builds headers for your Hyprland version (asks for sudo)

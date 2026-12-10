@@ -575,6 +575,27 @@ post_docker() { # the container picker and island icon need access to the daemon
 # lazygit (LG_CONFIG_FILE in zsh) and gh-dash (matugen post_hook) need nothing
 # here; Obsidian and Claude Code have to be told to use them.
 OBSIDIAN_VAULT="$HOME/Documents"
+# hyprglass (frosted glass, Quick settings → Glass effect) is a hyprpm plugin.
+# hyprpm builds against the *running* Hyprland, so this only works inside a
+# Hyprland session; from a TTY it prints the commands to run later.
+HYPRGLASS_REPO=https://github.com/hyprnux/hyprglass
+post_hyprglass() {
+	pkg_install hyprpm || return 0
+	if hyprpm list 2>/dev/null | grep -qi 'plugin hyprglass'; then ok "hyprglass plugin already added"; return; fi
+	local later="hyprpm update && hyprpm add $HYPRGLASS_REPO && hyprpm enable hyprglass"
+	if [[ -z ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] || ! hyprctl version >/dev/null 2>&1; then
+		info "hyprglass (glass effect) needs a running Hyprland. Later, inside Hyprland, run: $later"
+		return
+	fi
+	ask "Build the hyprglass plugin (frosted-glass effect)? Takes a few minutes; asks for sudo" || return 0
+	if hyprpm update && hyprpm add "$HYPRGLASS_REPO" && hyprpm enable hyprglass; then
+		hyprpm reload >/dev/null 2>&1 || true
+		ok "hyprglass enabled (log out and back in if the glass doesn't show yet)"
+	else
+		warn "hyprglass build failed. Retry with: $later"
+	fi
+}
+
 post_theming() {
 	command -v jq >/dev/null || { warn "jq not installed; skipping Obsidian/Claude Code theming"; return; }
 	local f tmp
@@ -635,6 +656,7 @@ cmd_post_install() {
 	post_gh_dash
 	post_docker
 	post_theming
+	post_hyprglass
 	cmd_grub
 	cmd_gdm
 	post_wayclick
@@ -836,7 +858,7 @@ cmd_help() {
 	  zsh                             install/update oh-my-zsh + plugins, set zsh as login shell
 	  grub                            apply the Archane boot menu (GRUB) theme
 	  gdm                             install + enable GDM if no login screen is set up
-	  post-install                    nvim config, tmux plugins, npm tools, Acer Predator driver, feature packages, gh-dash, docker group, app theming, GRUB theme, GDM, keyboard click sounds (skips what's done)
+	  post-install                    nvim config, tmux plugins, npm tools, Acer Predator driver, feature packages, gh-dash, docker group, app theming, hyprglass, GRUB theme, GDM, keyboard click sounds (skips what's done)
 	  build [--dry-run] [--to DIR]    compose end4-pC + patches + overlay → ~/.config/quickshell/archane
 	  edit / save                     edit pC files as commits / export them to quickshell/patches/
 	  sync [pc|end4|all] [REF]        move upstream pins forward (pc: rebases your patches)
