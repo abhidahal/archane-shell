@@ -39,6 +39,8 @@ Item {
     // Starts the HyprGlass service at shell start (QML singletons load lazily),
     // so the glass tint follows the theme without opening Quick settings first.
     readonly property bool glassLoaded: HyprGlass.available
+    // Same for alarms: they must fire even if the timer widget was never opened.
+    readonly property int alarmCount: AlarmService.alarms.length
 
     GameModeToggle { id: gameMode }
 

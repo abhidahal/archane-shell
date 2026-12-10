@@ -1,0 +1,51 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: abhidahal <87414003+abhidahal@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 21:15:55 +0545
+Subject: [PATCH 35/37] alarms: Alarms tab in the timer widget and persistent
+ alarm list
+
+
+diff --git a/modules/common/Persistent.qml b/modules/common/Persistent.qml
+index 62b9820b..29effab1 100644
+--- a/modules/common/Persistent.qml
++++ b/modules/common/Persistent.qml
+@@ -173,6 +173,8 @@ Singleton {
+                     property int duration: 0
+                     property int start: 0
+                 }
++                // archane: alarms at a time of day (services/AlarmService.qml)
++                property list<var> alarms: []
+             }
+         }
+     }
+diff --git a/modules/ii/sidebarRight/pomodoro/PomodoroWidget.qml b/modules/ii/sidebarRight/pomodoro/PomodoroWidget.qml
+index 99f9d9a5..645ed62d 100644
+--- a/modules/ii/sidebarRight/pomodoro/PomodoroWidget.qml
++++ b/modules/ii/sidebarRight/pomodoro/PomodoroWidget.qml
+@@ -10,7 +10,8 @@ Item {
+     property var tabButtonList: [
+         {"name": Translation.tr("Pomodoro"), "icon": "search_activity"},
+         {"name": Translation.tr("Stopwatch"), "icon": "timer"},
+-        {"name": Translation.tr("Countdown"), "icon": "hourglass_top"} // archane
++        {"name": Translation.tr("Countdown"), "icon": "hourglass_top"}, // archane
++        {"name": Translation.tr("Alarms"), "icon": "alarm"} // archane
+     ]
+ 
+     // These are keybinds for stopwatch and pomodoro
+@@ -22,6 +23,8 @@ Item {
+                 tabBar.decrementCurrentIndex();
+             }
+             event.accepted = true
++        } else if (tabBar.currentIndex === 3) { // archane: Alarms tab has no timer keys
++            return
+         } else if (event.key === Qt.Key_Space || event.key === Qt.Key_S) { // Pause/resume with Space or S
+             if (tabBar.currentIndex === 0) {
+                 TimerService.togglePomodoro()
+@@ -87,6 +90,7 @@ Item {
+             PomodoroTimer {}
+             Stopwatch {}
+             CountdownTimer {} // archane
++            AlarmList {} // archane
+         }
+     }
+ }
