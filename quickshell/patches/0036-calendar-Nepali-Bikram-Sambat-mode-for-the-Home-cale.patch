@@ -1,0 +1,182 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: abhidahal <87414003+abhidahal@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 21:17:44 +0545
+Subject: [PATCH 36/37] calendar: Nepali (Bikram Sambat) mode for the Home
+ calendar
+
+
+diff --git a/modules/common/Config.qml b/modules/common/Config.qml
+index 3f0bc8ec..6e1f79ca 100644
+--- a/modules/common/Config.qml
++++ b/modules/common/Config.qml
+@@ -657,6 +657,7 @@ Singleton {
+ 
+             property JsonObject calendar: JsonObject {
+                 property string locale: "en-GB"
++                property string mode: "ad" // archane: "ad" (Gregorian) or "bs" (Bikram Sambat, Nepali)
+             }
+ 
+             property JsonObject conflictKiller: JsonObject {
+diff --git a/modules/ii/settings/DashboardHomePage.qml b/modules/ii/settings/DashboardHomePage.qml
+index c7231bf9..92ae4a37 100644
+--- a/modules/ii/settings/DashboardHomePage.qml
++++ b/modules/ii/settings/DashboardHomePage.qml
+@@ -8,6 +8,7 @@ import qs.services
+ import qs.modules.common
+ import qs.modules.common.widgets
+ import qs.modules.common.functions
++import "../sidebarRight/calendar/bs_calendar_layout.js" as BsCalendar
+ 
+ Item {
+     id: root
+@@ -37,10 +38,39 @@ Item {
+ 
+     property date now: new Date()
+     property date selectedDate: new Date()
+-    readonly property int daysInViewMonth: new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 0).getDate()
+-    readonly property int viewOffset: (viewMonth.getDay() - firstDay + 7) % 7
++    // archane: Bikram Sambat (Nepali) mode. The grid still holds real (AD) dates,
++    // laid out by BS month and numbered by BS day. Click the month title to flip.
++    readonly property bool bsMode: Config.options.calendar.mode === "bs"
++    property int bsShift: 0 // BS months from the current one
++    readonly property var viewBs: bsMode ? BsCalendar.getDateInXMonthsTime(bsShift) : null
++    readonly property date monthStart: {
++        if (!bsMode) return viewMonth;
++        const ad = BsCalendar.toGreg(viewBs.year, viewBs.month, 1);
++        return new Date(ad.year, ad.month - 1, ad.day);
++    }
++    readonly property int daysInViewMonth: bsMode ? BsCalendar.daysInMonth(viewBs.year, viewBs.month)
++        : new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 0).getDate()
++    readonly property int viewOffset: (monthStart.getDay() - firstDay + 7) % 7
+     readonly property int calendarRows: Math.ceil((viewOffset + daysInViewMonth) / 7)
+-    readonly property bool viewingCurrentMonth: viewMonth.getFullYear() === now.getFullYear() && viewMonth.getMonth() === now.getMonth()
++    readonly property bool viewingCurrentMonth: bsMode ? bsShift === 0
++        : viewMonth.getFullYear() === now.getFullYear() && viewMonth.getMonth() === now.getMonth()
++    readonly property string monthTitle: bsMode ? `${BsCalendar.formatMonthYear(viewBs)} BS`
++        : Qt.locale().toString(viewMonth, "MMMM yyyy")
++
++    function bsLabel(date) { // "25 Mangsir 2083"
++        try { return BsCalendar.formatDate(BsCalendar.toBikFromDate(date)); } catch (e) { return ""; }
++    }
++
++    function goToToday() {
++        viewMonth = new Date(now.getFullYear(), now.getMonth(), 1);
++        bsShift = 0;
++        selectedDate = new Date();
++    }
++
++    function toggleCalendarMode() {
++        Config.options.calendar.mode = bsMode ? "ad" : "bs";
++        goToToday();
++    }
+ 
+     Timer {
+         interval: 30000
+@@ -70,6 +100,7 @@ Item {
+     }
+ 
+     function shiftMonth(delta) {
++        if (bsMode) { bsShift += delta; return; }
+         viewMonth = new Date(viewMonth.getFullYear(), viewMonth.getMonth() + delta, 1);
+     }
+ 
+@@ -829,12 +860,15 @@ Item {
+                                 spacing: 0
+ 
+                                 StyledText {
+-                                    text: Translation.tr("Selected date")
++                                    text: root.bsMode ? Qt.locale().toString(root.selectedDate, "d MMM yyyy")
++                                        : Translation.tr("Selected date")
+                                     font.pixelSize: Appearance.font.pixelSize.smaller
+                                     color: Appearance.colors.colSubtext
+                                 }
+                                 StyledText {
+-                                    text: Qt.locale().toString(root.selectedDate, "ddd, d MMM")
++                                    text: root.bsMode
++                                        ? `${Qt.locale().toString(root.selectedDate, "ddd")}, ${root.bsLabel(root.selectedDate).split(" ").slice(0, 2).join(" ")}`
++                                        : Qt.locale().toString(root.selectedDate, "ddd, d MMM")
+                                     font.pixelSize: 28
+                                     font.weight: Font.Medium
+                                     color: Appearance.colors.colOnLayer1
+@@ -850,10 +884,7 @@ Item {
+                                 buttonRadius: 17
+                                 colBackground: Appearance.colors.colPrimaryContainer
+                                 colBackgroundHover: Appearance.colors.colPrimaryContainer
+-                                downAction: () => {
+-                                    root.viewMonth = new Date(root.now.getFullYear(), root.now.getMonth(), 1);
+-                                    root.selectedDate = new Date();
+-                                }
++                                downAction: () => root.goToToday()
+                                 contentItem: RowLayout {
+                                     spacing: 6
+                                     MaterialSymbol {
+@@ -881,10 +912,25 @@ Item {
+ 
+                             StyledText {
+                                 Layout.fillWidth: true
+-                                text: Qt.locale().toString(root.viewMonth, "MMMM yyyy")
++                                text: root.monthTitle
+                                 font.pixelSize: Appearance.font.pixelSize.larger
+                                 font.weight: Font.Medium
+-                                color: Appearance.colors.colOnLayer1
++                                color: titleMouse.containsMouse ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
++
++                                // archane: click flips AD ⇄ BS
++                                MouseArea {
++                                    id: titleMouse
++                                    anchors.fill: parent
++                                    hoverEnabled: true
++                                    cursorShape: Qt.PointingHandCursor
++                                    onClicked: root.toggleCalendarMode()
++                                }
++                                StyledToolTip {
++                                    extraVisibleCondition: false
++                                    alternativeVisibleCondition: titleMouse.containsMouse
++                                    text: root.bsMode ? Translation.tr("Switch to the Gregorian (AD) calendar")
++                                        : Translation.tr("Switch to the Nepali (BS) calendar")
++                                }
+                             }
+ 
+                             Repeater {
+@@ -942,8 +988,8 @@ Item {
+                                     id: dayCell
+                                     required property int index
+ 
+-                                    readonly property date cellDate: new Date(root.viewMonth.getFullYear(), root.viewMonth.getMonth(), 1 - root.viewOffset + index)
+-                                    readonly property bool inMonth: cellDate.getMonth() === root.viewMonth.getMonth()
++                                    readonly property date cellDate: new Date(root.monthStart.getFullYear(), root.monthStart.getMonth(), root.monthStart.getDate() - root.viewOffset + index)
++                                    readonly property bool inMonth: index >= root.viewOffset && index < root.viewOffset + root.daysInViewMonth
+                                     readonly property bool isToday: root.sameDay(cellDate, root.now)
+                                     readonly property bool isSelected: root.sameDay(cellDate, root.selectedDate)
+                                     readonly property bool isWeekend: cellDate.getDay() === 0 || cellDate.getDay() === 6
+@@ -970,7 +1016,7 @@ Item {
+ 
+                                         StyledText {
+                                             anchors.centerIn: parent
+-                                            text: dayCell.cellDate.getDate()
++                                            text: root.bsMode ? dayCell.index - root.viewOffset + 1 : dayCell.cellDate.getDate()
+                                             font.pixelSize: Appearance.font.pixelSize.small
+                                             font.weight: dayCell.isSelected || dayCell.isToday ? Font.Bold : Font.Normal
+                                             color: dayCell.isSelected ? Appearance.colors.colOnPrimary
+diff --git a/modules/ii/settings/DashboardSettingsCatalog.qml b/modules/ii/settings/DashboardSettingsCatalog.qml
+index 79358611..4dc87b6a 100644
+--- a/modules/ii/settings/DashboardSettingsCatalog.qml
++++ b/modules/ii/settings/DashboardSettingsCatalog.qml
+@@ -157,6 +157,7 @@ QtObject {
+         "interface:Crosshair code": { type: "text", get: () => Config.options.crosshair.code, set: v => { Config.options.crosshair.code = v; } },
+         "interface:Custom wallpaper folder": { type: "text", get: () => Config.options.wallpaperSelector.userPath ?? "", set: v => { Config.options.wallpaperSelector.userPath = v; } },
+         "interface:Live wallpaper folder": { type: "text", get: () => Config.options.wallpaperSelector.liveWallpapersPath ?? "", set: v => { Config.options.wallpaperSelector.liveWallpapersPath = v; } },
++        "general:Calendar system": { type: "select", get: () => Config.options.calendar.mode, set: v => { Config.options.calendar.mode = v; }, options: [{ displayName: Translation.tr("Gregorian (AD)"), icon: "calendar_month", value: "ad" }, { displayName: Translation.tr("Nepali (BS)"), icon: "calendar_today", value: "bs" }] },
+         "services:Video recording path": { type: "text", get: () => Config.options.screenRecord.savePath, set: v => { Config.options.screenRecord.savePath = v; } },
+         "services:Screenshot path": { type: "text", get: () => Config.options.screenSnip.savePath, set: v => { Config.options.screenSnip.savePath = v; } },
+         "services:Base URL": { type: "text", get: () => Config.options.search.engineBaseUrl, set: v => { Config.options.search.engineBaseUrl = v; } },
+@@ -555,7 +556,8 @@ QtObject {
+                 { type: "timepreview", key: "general:Time preview", title: Translation.tr("Preview"), icon: "schedule", kw: "clock time preview" },
+                 { type: "toggle", key: "general:Second precision", title: Translation.tr("Second precision"), icon: "pace" },
+                 { type: "toggle", key: "general:Show date", title: Translation.tr("Show date"), icon: "date_range" },
+-                { type: "select", w: 4, key: "general:Format", title: Translation.tr("Time format"), icon: "schedule", kw: "clock 24h 12h" }
++                { type: "select", w: 4, key: "general:Format", title: Translation.tr("Time format"), icon: "schedule", kw: "clock 24h 12h" },
++                { type: "select", w: 2, key: "general:Calendar system", title: Translation.tr("Calendar"), icon: "calendar_month", kw: "calendar nepali bikram sambat bs ad gregorian" }
+             ]
+         },
+         {
