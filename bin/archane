@@ -480,6 +480,32 @@ post_npm() {
 	fi
 }
 
+# Cloudflare WARP (AUR warp-cli): Quick settings → Cloudflare WARP. Also the
+# fix when GitHub is slow on your network (hyprpm update clones from GitHub).
+post_warp() {
+	if command -v warp-cli >/dev/null && systemctl is-enabled --quiet warp-svc 2>/dev/null &&
+		warp-cli registration show >/dev/null 2>&1; then
+		ok "Cloudflare WARP already set up"
+		return
+	fi
+	if ! command -v warp-cli >/dev/null; then
+		local aur=""
+		command -v yay >/dev/null && aur=yay
+		[[ -z $aur ]] && command -v paru >/dev/null && aur=paru
+		if [[ -z $aur ]]; then warn "No AUR helper (yay/paru); skipping Cloudflare WARP (AUR: warp-cli)"; return; fi
+		ask "Install Cloudflare WARP (warp-cli, AUR)? Quick settings tile; helps when GitHub is slow" || return 0
+		"$aur" -S --needed --noconfirm warp-cli || { warn "warp-cli install failed"; return 0; }
+	fi
+	sudo systemctl enable --now warp-svc || { warn "Could not start warp-svc"; return 0; }
+	local i
+	for i in {1..15}; do warp-cli status >/dev/null 2>&1 && break; sleep 1; done # daemon start-up
+	if ! warp-cli registration show >/dev/null 2>&1; then
+		warp-cli --accept-tos registration new >/dev/null ||
+			{ warn "WARP registration failed. Run: warp-cli registration new"; return 0; }
+	fi
+	ok "Cloudflare WARP ready (off). Turn on: warp-cli connect, or Quick settings → Cloudflare WARP"
+}
+
 post_gh_dash() { # gh-dash (tmux prefix+p) is a gh extension, not a pacman package
 	command -v gh >/dev/null || { warn "gh not installed; skipping gh-dash"; return; }
 	if gh extension list 2>/dev/null | grep -q 'dlvhdr/gh-dash'; then ok "gh-dash already installed"; return; fi
@@ -585,9 +611,11 @@ post_hyprglass() {
 	local later="hyprpm update && hyprpm add $HYPRGLASS_REPO && hyprpm enable hyprglass"
 	if [[ -z ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] || ! hyprctl version >/dev/null 2>&1; then
 		info "hyprglass (glass effect) needs a running Hyprland. Later, inside Hyprland, run: $later"
+		info "  (hyprpm update clones Hyprland from GitHub; if it crawls, run warp-cli connect first)"
 		return
 	fi
 	ask "Build the hyprglass plugin (frosted-glass effect)? Takes a few minutes; asks for sudo" || return 0
+	info "hyprpm clones Hyprland from GitHub; if it sits at \"Cloning\" for long, Ctrl+C, run warp-cli connect, retry"
 	if hyprpm update && hyprpm add "$HYPRGLASS_REPO" && hyprpm enable hyprglass; then
 		hyprpm reload >/dev/null 2>&1 || true
 		ok "hyprglass enabled (log out and back in if the glass doesn't show yet)"
@@ -653,6 +681,7 @@ cmd_post_install() {
 	post_npm
 	post_acer
 	post_packages
+	post_warp
 	post_gh_dash
 	post_docker
 	post_theming
@@ -858,7 +887,7 @@ cmd_help() {
 	  zsh                             install/update oh-my-zsh + plugins, set zsh as login shell
 	  grub                            apply the Archane boot menu (GRUB) theme
 	  gdm                             install + enable GDM if no login screen is set up
-	  post-install                    nvim config, tmux plugins, npm tools, Acer Predator driver, feature packages, gh-dash, docker group, app theming, hyprglass, GRUB theme, GDM, keyboard click sounds (skips what's done)
+	  post-install                    nvim config, tmux plugins, npm tools, Acer Predator driver, feature packages, Cloudflare WARP, gh-dash, docker group, app theming, hyprglass, GRUB theme, GDM, keyboard click sounds (skips what's done)
 	  build [--dry-run] [--to DIR]    compose end4-pC + patches + overlay → ~/.config/quickshell/archane
 	  edit / save                     edit pC files as commits / export them to quickshell/patches/
 	  sync [pc|end4|all] [REF]        move upstream pins forward (pc: rebases your patches)

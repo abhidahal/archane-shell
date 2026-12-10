@@ -55,6 +55,7 @@ without a terminal they're skipped and print the command to run later.
 | npm tools | installs `pnpm yarn @antfu/ni` globally | yes |
 | Acer Predator | builds the turbo-fan / RGB keyboard driver, **only on Acer Predator, Helios and Nitro** | yes |
 | Feature packages | `tmux github-cli docker satty grim ffmpeg easyeffects obsidian docker-compose nwg-displays diffnav git-delta silicon worktrunk nwg-look reflector`, plus `gradia zen-browser-bin localsend-bin` from the AUR (via yay or paru) | yes |
+| Cloudflare WARP | installs `warp-cli` from the AUR, enables `warp-svc` and registers (accepts the terms). Left disconnected: turn on with `warp-cli connect` or Quick settings. Also the fix when GitHub downloads crawl | yes |
 | gh-dash | `gh extension install dlvhdr/gh-dash`; needs `gh auth login` first, otherwise it prints the command to run later | no |
 | Docker | enables `docker.service` and adds you to the `docker` group (this gives root-equivalent access to Docker) | yes |
 | App theming | wallpaper colours in other apps: enables the `matugen-theme` + `hidden-frames` snippets in the Obsidian vault `~/Documents` (and registers it), sets Claude Code's theme to `custom:matugen`. lazygit and gh-dash need no setup | no |
