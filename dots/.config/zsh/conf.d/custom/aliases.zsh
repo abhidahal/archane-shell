@@ -74,7 +74,7 @@ alias serve="browser-sync start --server --files ."
 
 # Copies the current directory path to the clipboard
 alias pwdc="pwd | wl-copy"
-alias ld="lazydocker"
+alias ldkr="lazydocker"
 alias docker_clean_images='docker rmi $(docker images -a --filter=dangling=true -q)'
 alias docker_clean_ps='docker rm $(docker ps --filter=status=exited --filter=status=created -q)'
 
@@ -94,5 +94,4 @@ alias -g W='| wc'
 alias -g J='| jq'
 alias -g Y='| yq'
 
-alias localtunnel='lt'
 

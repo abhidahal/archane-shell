@@ -607,11 +607,27 @@ ARCHANE_PACKAGES=(
 	worktrunk       # git worktree manager
 	nwg-look        # GTK theme settings
 	reflector       # pacman mirror ranking
+	ufw             # firewall (simple CLI)
+	firewalld       # firewall daemon (not enabled: use one of ufw / firewalld)
+	firewall-config # firewalld GUI
+	gnome-boxes     # virtual machines
+	lazydocker      # docker TUI (alias ldkr)
+	fastfetch       # system info (alias neofetch)
+	lsof            # killport
+	flatpak         # Flatpak apps (clean_cache removes unused runtimes)
+	pacman-contrib  # paccache (clean_cache), checkupdates
+	btop            # task manager fallback (Ctrl+Shift+Esc)
+	mission-center  # task manager (Ctrl+Shift+Esc)
 )
 ARCHANE_AUR_PACKAGES=(
 	gradia          # screenshot preview "Edit"
 	zen-browser-bin # Alt+B browser
-	localsend-bin   # file sharing with phones / other PCs
+	localsend       # file sharing with phones / other PCs
+	upscayl-bin     # AI image upscaler
+	bruno-bin       # API client
+	ngrok           # expose a local port publicly
+	nodejs-browser-sync # live-reload dev server
+	beeper-bin      # all-in-one chat
 )
 
 post_packages() {

@@ -22,7 +22,7 @@ hl.cheat.section("User", "person")
 hl.cheat.bind(
 	"CTRL + SUPER + Slash",
 	hl.dsp.exec_cmd(
-		"tmux has-session -t Base 2>/dev/null && tmux new-window -t Base nvim ~/.config/archane-config/config.json || tmux new-session -d -s Base nvim ~/.config/archane-config/config.json"
+		"tmux has-session -t Base 2>/dev/null && tmux new-window -t Base nvim ~/.config/illogical-impulse/config.json || tmux new-session -d -s Base nvim ~/.config/illogical-impulse/config.json"
 	),
 	"Edit shell config"
 )

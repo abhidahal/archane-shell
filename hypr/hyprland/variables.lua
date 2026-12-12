@@ -32,6 +32,6 @@ settingsApp = "qs -c $qsConfig ipc call TEST_ALIVE ping >/dev/null 2>&1"
 	.. S
 	.. " 'systemsettings' 'gnome-control-center' 'better-control'"
 taskManager = S
-	.. " 'flatpak run io.missioncenter.MissionCenter' 'gnome-system-monitor' 'plasma-systemmonitor --page-name Processes' 'command -v btop && kitty -1 fish -c btop'"
+	.. " 'missioncenter' 'flatpak run io.missioncenter.MissionCenter' 'gnome-system-monitor' 'plasma-systemmonitor --page-name Processes' 'command -v btop && kitty -1 fish -c btop'"
 
 workspaceGroupSize = 10
