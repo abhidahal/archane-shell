@@ -11,7 +11,7 @@ import qs.modules.ii.notch
 
 PanelWindow {
     id: root
-    property string mode: "" // "peek", "history", "dashboard", "picker", "session" (archane notch), or closed
+    property string mode: "" // "peek", "history", "dashboard", "picker", "session", "search" (archane notch), or closed
     property string shownMode: ""
     property real compactWidth: 130
     property color surfaceColor: Appearance.colors.colUiBackground
@@ -22,8 +22,10 @@ PanelWindow {
     readonly property bool dashboard: mode === "dashboard"
     readonly property bool picker: mode === "picker"
     readonly property bool session: mode === "session"
-    readonly property bool interactive: mode === "history" || mode === "dashboard" || mode === "picker" || mode === "session"
+    readonly property bool search: mode === "search"
+    readonly property bool interactive: mode === "history" || mode === "dashboard" || mode === "picker" || mode === "session" || search
     readonly property real expandedWidth: session ? 390
+        : search ? Math.min(540, (root.screen?.width ?? 1920) - 80)
         : picker ? Math.min(680, (root.screen?.width ?? 1920) - 80)
         : dashboard ? Math.min(1440, (root.screen?.width ?? 1920) - 80) // one size for every tab
         : Math.min(520, Math.max(330, (root.screen?.width ?? 1920) - 40))
@@ -32,6 +34,9 @@ PanelWindow {
     readonly property real expandedHeight: dashboard ? (tallDetail ? Math.min(780, (root.screen?.height ?? 1080) * 0.85)
                                                                    : Math.min(660, (root.screen?.height ?? 1080) * 0.7))
         : mode === "session" ? Appearance.sizes.barHeight + 84 // fully opaque (see coverProgress)
+        // search: grows with the results, never below fully opaque (see coverProgress)
+        : mode === "search" ? Math.min((root.screen?.height ?? 1080) * 0.75,
+                                       Math.max(Appearance.sizes.barHeight + 84, (searchLoader.item?.implicitHeight ?? 52) + 28))
         : mode === "picker" ? Math.min(520, (root.screen?.height ?? 1080) * 0.6)
         : mode === "history" ? Math.min(620, (root.screen?.height ?? 1080) * 0.7)
         : Math.min(420, Math.max(120, notifList.contentHeight + 28))
@@ -149,6 +154,20 @@ PanelWindow {
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: 170 } }
             sourceComponent: NotchPicker {
+                onCloseRequested: root.closeRequested()
+            }
+        }
+
+        // archane: launcher search (Alt+Space, clipboard, emoji, ...) in island mode
+        Loader {
+            id: searchLoader
+            anchors.fill: parent
+            anchors.margins: 14
+            active: root.shownMode === "search"
+            opacity: root.mode === "search" ? 1 : 0
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: 170 } }
+            sourceComponent: NotchSearch {
                 onCloseRequested: root.closeRequested()
             }
         }

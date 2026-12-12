@@ -1,0 +1,244 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: abhidahal <87414003+abhidahal@users.noreply.github.com>
+Date: Sat, 12 Dec 2026 14:11:56 +0545
+Subject: [PATCH 38/38] search: open in the notch in dynamic island mode;
+ overview shows only workspaces
+
+
+diff --git a/GlobalStates.qml b/GlobalStates.qml
+index ebe6558f..6017adf5 100644
+--- a/GlobalStates.qml
++++ b/GlobalStates.qml
+@@ -97,8 +97,35 @@ Singleton {
+     function openNotch(tab) {
+         if (!notchEnabled) return;
+         if (tab) notchTab = tab;
++        notchSearchOpen = false;
+         notchOpen = true;
+     }
++    // archane: with the dynamic island on, the launcher search opens in the
++    // notch; the workspace overview (Super+Tab) opens on its own, without it.
++    property bool notchSearchOpen: false
++    property string notchSearchPrefix: "" // text the search starts with (clipboard, emoji, ...)
++    function openSearch(prefix) {
++        if (!notchEnabled) {
++            overviewOpen = true;
++            return;
++        }
++        notchSearchPrefix = prefix ?? "";
++        notchOpen = false;
++        overviewOpen = false;
++        notchSearchOpen = true;
++    }
++    function closeSearch() {
++        notchSearchOpen = false;
++        overviewOpen = false;
++    }
++    // Toggle; with a prefix, opening a different prefix switches instead of closing.
++    function toggleSearch(prefix) {
++        if (notchEnabled && notchSearchOpen && (prefix ?? "") === notchSearchPrefix) notchSearchOpen = false;
++        else if (!notchEnabled && overviewOpen) overviewOpen = false;
++        else openSearch(prefix);
++    }
++    onOverviewOpenChanged: if (overviewOpen) notchSearchOpen = false
++    onNotchEnabledChanged: if (!notchEnabled) notchSearchOpen = false
+     function toggleNotch(tab) {
+         if (notchOpen && (!tab || tab === notchTab)) notchOpen = false;
+         else openNotch(tab);
+diff --git a/modules/ii/bar/BarContent.qml b/modules/ii/bar/BarContent.qml
+index b436dfa1..b43e8c0e 100644
+--- a/modules/ii/bar/BarContent.qml
++++ b/modules/ii/bar/BarContent.qml
+@@ -102,6 +102,7 @@ Item {
+         root.centerNotificationPanelMode = ""
+         GlobalStates.notchOpen = false
+         GlobalStates.notchSessionOpen = false
++        GlobalStates.notchSearchOpen = false
+         if (GlobalStates.pickerOpen) GlobalStates.pickerController?.cancel() // answer the waiting pick.sh
+     }
+ 
+@@ -112,6 +113,7 @@ Item {
+             screen: root.screen ?? null
+             mode: GlobalStates.pickerOpen && root.onFocusedScreen ? "picker"
+                 : GlobalStates.notchSessionOpen && root.onFocusedScreen ? "session"
++                : GlobalStates.notchSearchOpen && GlobalStates.notchEnabled && root.onFocusedScreen ? "search"
+                 : root.notchDashboardOpen ? "dashboard" : root.centerNotificationPanelMode
+             compactWidth: centerMaterialPill.width
+             surfaceColor: root.materialPillBgColor
+diff --git a/modules/ii/bar/LauncherButton.qml b/modules/ii/bar/LauncherButton.qml
+index fd57a1b7..df9a442e 100644
+--- a/modules/ii/bar/LauncherButton.qml
++++ b/modules/ii/bar/LauncherButton.qml
+@@ -22,10 +22,12 @@ RippleButton {
+     colBackgroundToggled: "transparent"
+     colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
+     colRippleToggled: Appearance.colors.colSecondaryContainerActive
+-    toggled: GlobalStates.overviewOpen
++    toggled: GlobalStates.overviewOpen || GlobalStates.notchSearchOpen
+ 
+     onPressed: {
+-        GlobalStates.overviewOpen = !GlobalStates.overviewOpen;
++        // archane: search opens in the notch while the dynamic island is on
++        if (GlobalStates.notchEnabled) GlobalStates.toggleSearch("");
++        else GlobalStates.overviewOpen = !GlobalStates.overviewOpen;
+     }
+ 
+     MaterialSymbol {
+diff --git a/modules/ii/overview/Overview.qml b/modules/ii/overview/Overview.qml
+index a17fef87..3d50735f 100644
+--- a/modules/ii/overview/Overview.qml
++++ b/modules/ii/overview/Overview.qml
+@@ -133,6 +133,9 @@ Scope {
+ 
+             SearchWidget {
+                 id: searchWidget
++                // archane: with the dynamic island on, search lives in the notch
++                // and the overview is only the workspaces.
++                visible: !GlobalStates.notchEnabled
+                 anchors.horizontalCenter: parent.horizontalCenter
+                 Synchronizer on searchingText {
+                     property alias source: panelWindow.searchingText
+@@ -148,7 +151,7 @@ Scope {
+                     id: defaultComponent
+                     OverviewWidget {
+                         screen: panelWindow.screen
+-                        visible: (panelWindow.searchingText == "")
++                        visible: (panelWindow.searchingText == "") || GlobalStates.notchEnabled
+                     }
+                 }
+ 
+@@ -157,14 +160,25 @@ Scope {
+                     NiriOverview {
+                         screen: panelWindow.screen
+                         panelWindow: panelWindow
+-                        visible: (panelWindow.searchingText == "")
++                        visible: (panelWindow.searchingText == "") || GlobalStates.notchEnabled
+                     }
+                 }
+             }
+         }
+     }
+ 
++    // archane: search opens in the notch while the dynamic island is on,
++    // otherwise in the overview as in end4-pC.
++    function toggleSearch() {
++        if (GlobalStates.notchEnabled) GlobalStates.toggleSearch("");
++        else GlobalStates.overviewOpen = !GlobalStates.overviewOpen;
++    }
++
+     function toggleClipboard() {
++        if (GlobalStates.notchEnabled) {
++            GlobalStates.toggleSearch(Config.options.search.prefix.clipboard);
++            return;
++        }
+         if (GlobalStates.overviewOpen && overviewScope.dontAutoCancelSearch) {
+             GlobalStates.overviewOpen = false;
+             return;
+@@ -176,6 +190,10 @@ Scope {
+ 
+     // archane: Alt+; - search pre-filled with the shell-command prefix
+     function toggleShellCommand() {
++        if (GlobalStates.notchEnabled) {
++            GlobalStates.toggleSearch(Config.options.search.prefix.shellCommand);
++            return;
++        }
+         if (GlobalStates.overviewOpen && overviewScope.dontAutoCancelSearch) {
+             GlobalStates.overviewOpen = false;
+             return;
+@@ -186,6 +204,10 @@ Scope {
+     }
+ 
+     function toggleEmojis() {
++        if (GlobalStates.notchEnabled) {
++            GlobalStates.toggleSearch(Config.options.search.prefix.emojis);
++            return;
++        }
+         if (GlobalStates.overviewOpen && overviewScope.dontAutoCancelSearch) {
+             GlobalStates.overviewOpen = false;
+             return;
+@@ -196,6 +218,10 @@ Scope {
+     }
+ 
+     function toggleSymbols() {
++        if (GlobalStates.notchEnabled) {
++            GlobalStates.toggleSearch(Config.options.search.prefix.symbols);
++            return;
++        }
+         if (GlobalStates.overviewOpen && overviewScope.dontAutoCancelSearch) {
+             GlobalStates.overviewOpen = false;
+             return;
+@@ -209,16 +235,16 @@ Scope {
+         target: "search"
+ 
+         function toggle() {
+-            GlobalStates.overviewOpen = !GlobalStates.overviewOpen;
++            overviewScope.toggleSearch();
+         }
+         function workspacesToggle() {
+             GlobalStates.overviewOpen = !GlobalStates.overviewOpen;
+         }
+         function close() {
+-            GlobalStates.overviewOpen = false;
++            GlobalStates.closeSearch();
+         }
+         function open() {
+-            GlobalStates.overviewOpen = true;
++            GlobalStates.openSearch("");
+         }
+         function toggleReleaseInterrupt() {
+             GlobalStates.superReleaseMightTrigger = false;
+@@ -232,9 +258,7 @@ Scope {
+         name: "searchToggle"
+         description: "Toggles search on press"
+ 
+-        onPressed: {
+-            GlobalStates.overviewOpen = !GlobalStates.overviewOpen;
+-        }
++        onPressed: overviewScope.toggleSearch()
+     }
+     CompositorGlobalShortcut {
+         name: "overviewWorkspacesClose"
+@@ -265,7 +289,7 @@ Scope {
+                 GlobalStates.superReleaseMightTrigger = true;
+                 return;
+             }
+-            GlobalStates.overviewOpen = !GlobalStates.overviewOpen;
++            overviewScope.toggleSearch();
+         }
+     }
+     CompositorGlobalShortcut {
+diff --git a/modules/ii/overview/SearchBar.qml b/modules/ii/overview/SearchBar.qml
+index 9657e783..7e3c7af9 100644
+--- a/modules/ii/overview/SearchBar.qml
++++ b/modules/ii/overview/SearchBar.qml
+@@ -69,7 +69,7 @@ RowLayout {
+         Layout.topMargin: 4
+         Layout.bottomMargin: 4
+         implicitHeight: 40
+-        focus: GlobalStates.overviewOpen
++        focus: GlobalStates.overviewOpen || GlobalStates.notchSearchOpen
+         font.pixelSize: Appearance.font.pixelSize.small
+         placeholderText: Translation.tr("Search, calculate or run")
+         implicitWidth: root.searchingText == "" ? Appearance.sizes.searchWidthCollapsed : Appearance.sizes.searchWidth
+@@ -111,7 +111,7 @@ RowLayout {
+         Layout.topMargin: 4
+         Layout.bottomMargin: 4
+         onClicked: {
+-            GlobalStates.overviewOpen = false;
++            GlobalStates.closeSearch(); // archane: overview or notch search
+             Quickshell.execDetached(["qs", "-p", Quickshell.shellPath(""), "ipc", "call", "region", "search"]);
+         }
+         text: "image_search"
+diff --git a/modules/ii/overview/SearchItem.qml b/modules/ii/overview/SearchItem.qml
+index 33efb467..99d7c9aa 100644
+--- a/modules/ii/overview/SearchItem.qml
++++ b/modules/ii/overview/SearchItem.qml
+@@ -106,7 +106,7 @@ RippleButton {
+     }
+ 
+     onClicked: {
+-        GlobalStates.overviewOpen = false
++        GlobalStates.closeSearch() // archane: overview or notch search
+         root.itemExecute()
+     }
+     Keys.onPressed: (event) => {

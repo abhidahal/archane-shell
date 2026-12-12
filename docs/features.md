@@ -72,7 +72,10 @@ closes. If a download or the package manager is running, session-ending actions 
 
 ## Search
 
-<kbd>Alt</kbd> + <kbd>Space</kbd>. Start with a prefix to switch mode:
+<kbd>Alt</kbd> + <kbd>Space</kbd>. With the dynamic island in the bar, search (and every shortcut
+below) opens in the notch, and <kbd>Super</kbd> + <kbd>Tab</kbd> opens the workspace overview on
+its own. Without the island, search sits on top of the overview as in end4-pC.
+Start with a prefix to switch mode:
 
 | Prefix | Mode | | Prefix | Mode |
 |---|---|---|---|---|

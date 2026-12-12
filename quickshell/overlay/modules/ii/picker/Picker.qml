@@ -86,6 +86,7 @@ Scope {
                 root._rebuildFiltered();
                 GlobalStates.notchOpen = false; // the picker takes over the center notch
                 GlobalStates.searchOpen = false;
+                GlobalStates.notchSearchOpen = false;
                 GlobalStates.overviewOpen = false;
                 GlobalStates.pickerOpen = true;
                 console.log("[Picker] opened with", root.items.length, "items, fifo=", root.fifoPath);
